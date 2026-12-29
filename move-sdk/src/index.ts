@@ -196,14 +196,26 @@ function wrap(info: Data, unverified = false): TaskSpace {
       // to dest so page initialization requests are never missed by networkidle.
       const d = await cmd('createTab', { url: 'about:blank' });
       const p = page(d);
-      await until(async () => {
-        const value = await p.info();
-        return Boolean(value.url && !value.loading);
-      });
-      await (p as any)._ensureNetwork?.();
-      if (hasRealDest) {
-        const navOpts = typeof url === 'object' && url ? url : {};
-        await p.goto(dest!, navOpts);
+      try {
+        await until(async () => {
+          const value = await p.info();
+          return Boolean(value.url && !value.loading);
+        });
+        await (p as any)._ensureNetwork?.();
+        if (hasRealDest) {
+          const navOpts = typeof url === 'object' && url ? url : {};
+          await p.goto(dest!, navOpts);
+        }
+      } catch (err) {
+        // Reclaim the newly created tab if navigation/init fails while still
+        // under agent control so repeated retries never leak orphan tabs.
+        const cur = await cmd('status').catch(() => info);
+        if (cur?.ownership === 'agent') {
+          await p.close().catch(() => {});
+          handles.delete(p.targetId);
+          await tabs().catch(() => {});
+        }
+        throw err;
       }
       await tabs();
       return p;

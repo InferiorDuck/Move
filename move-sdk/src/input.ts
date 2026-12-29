@@ -426,13 +426,35 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
       if (action === 'press') await press(value, o);
       if (action === 'fill') {
         const clearFirst = o.clearFirst !== false;
+        const forceSensitive = Boolean(o.sensitive || o.redact);
         const fillResult = await call(
           w,
           m.id,
-          async function (this: HTMLElement, v: string, shouldClear: boolean) {
+          async function (
+            this: HTMLElement,
+            v: string,
+            shouldClear: boolean,
+            forceRedact: boolean,
+          ) {
             const flushAsync = async () => {
               await Promise.resolve();
               await new Promise((r) => setTimeout(r, 0));
+            };
+            const ac = (this.getAttribute('autocomplete') || '').toLowerCase();
+            const sensitive =
+              forceRedact ||
+              (this instanceof HTMLInputElement && this.type.toLowerCase() === 'password') ||
+              /\b(current-password|new-password|one-time-code|cc-number|cc-csc)\b/.test(ac);
+            const report = (expected: string, actual: string) => {
+              const matched = actual === expected;
+              return sensitive
+                ? {
+                    matched,
+                    sensitive: true,
+                    expectedLength: expected.length,
+                    actualLength: actual.length,
+                  }
+                : { matched, sensitive: false, expected, actual };
             };
             const setNativeValue = (el: HTMLInputElement | HTMLTextAreaElement, next: string) => {
               const proto =
@@ -470,7 +492,7 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
               );
               this.dispatchEvent(new Event('change', { bubbles: true }));
               await flushAsync();
-              return { expected, actual: this.textContent ?? '' };
+              return report(expected, this.textContent ?? '');
             }
             const input = this as HTMLInputElement | HTMLTextAreaElement;
             let nextValue = v;
@@ -502,12 +524,26 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
                 : HTMLInputElement.prototype;
             const getter = Object.getOwnPropertyDescriptor(proto, 'value')?.get;
             const actual = getter ? getter.call(input) : input.value;
-            return { expected: nextValue, actual };
+            return report(nextValue, actual);
           },
           value,
           clearFirst,
+          forceSensitive,
         );
-        if (o.verify !== false && fillResult && fillResult.actual !== fillResult.expected) {
+        if (o.verify !== false && fillResult && !fillResult.matched) {
+          if (fillResult.sensitive) {
+            throw Object.assign(
+              new Error(
+                `fill verification failed for sensitive input (expected length ${fillResult.expectedLength}, got length ${fillResult.actualLength})`,
+              ),
+              {
+                code: 'MOVE_FILL_VERIFICATION_FAILED',
+                sensitive: true,
+                expectedLength: fillResult.expectedLength,
+                actualLength: fillResult.actualLength,
+              },
+            );
+          }
           throw Object.assign(
             new Error(
               `fill verification failed: expected ${JSON.stringify(fillResult.expected)}, got ${JSON.stringify(fillResult.actual)}`,
