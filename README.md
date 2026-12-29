@@ -1,10 +1,17 @@
 <div align="center">
 
-<img src="assets/logo.png" alt="Move Logo" width="104" height="104" />
+<img src="assets/logo.png" alt="Move Logo" width="96" height="96" />
 
 # Move
 
 **最快最稳的 AI 指纹浏览器**
+
+<p>
+  <b>简体中文</b> ·
+  <a href="README.en.md">English</a> ·
+  <a href="README.ja.md">日本語</a> ·
+  <a href="README.ko.md">한국어</a>
+</p>
 
 <p>
   <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.0">
@@ -18,32 +25,43 @@
   <img alt="Agent Ready" src="https://img.shields.io/badge/AI_Agent-Skill_Ready-2563EB?style=flat-square" />
 </p>
 
+<br />
+
+<img src="assets/home.png" alt="Move 浏览器首页" width="100%" />
+
 </div>
 
 ---
 
 ## 核心能力
 
-- **硬核环境隔离**：独立进程 + 独立数据目录，Cookie / Storage 零串号，主线程 / Worker / Client Hints 全一致。
-- **网络隔离与一键体检**：支持独立 HTTP/SOCKS5 代理、断线阻断（Fail-Closed）、系统代理/VPN 识别，一键体检出口与时空一致性。
-- **AI 原生任务空间**：内置无障碍树快照（`snapshot`）、拟人化键鼠轨迹，遇验证一键 `handOff()` 移交人工、完事无缝接回。
-- **多环境并发矩阵**：通过 [`move-sdk`](move-sdk) 一行调度多环境并发执行任务。
+### 1. 硬核环境隔离 · 网络防泄漏 · 一键体检
+
+- **独立进程与数据目录**：Cookie / LocalStorage / IndexedDB 零串号，主线程、Worker 与 Client Hints 全维度自洽。
+- **独立代理与断线阻断**：支持按环境配置 HTTP/SOCKS5 代理、直连白名单与 Fail-Closed 保护，内置**一键环境体检**核查出口 IP、DNS、WebRTC 与时空一致性。
+
+<img src="assets/environments.png" alt="Move 多环境隔离与管理" width="100%" />
+
+### 2. AI 原生任务空间 · 拟人化输入 · 人机接管
+
+- **环境 → 空间双层工作台**：Agent 在专属任务空间中操作网页，内置无障碍树快照（`snapshot`）、贝塞尔拟人鼠标与自然打字节奏。
+- **无缝协同与并发矩阵**：遇登录或验证一键 `handOff()` 交给人工、完事自动接回；支持 [`move-sdk`](move-sdk) 多环境并发调度（`runMatrix`）。
+
+<img src="assets/spaces.png" alt="Move AI 任务空间" width="100%" />
 
 ---
 
 ## 快速开始
 
-**1. 下载安装**
+**1. 下载安装**：前往 [Releases v1.0.0](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0) 下载 `MoveSetup-v1.0.0-win-x64.exe`。
 
-前往 [Releases v1.0.0](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0) 下载 `MoveSetup-v1.0.0-win-x64.exe` 双击安装。
-
-**2. 一键接入 AI Agent（Claude / Cursor / Codex / Antigravity）**
+**2. 一键安装 Agent Skill**（自动适配 Claude / Cursor / Codex / Antigravity）：
 
 ```powershell
 move-browser skill install
 ```
 
-**3. 运行脚本**
+**3. 运行脚本**：
 
 ```js
 const space = await createTaskSpace('demo');
