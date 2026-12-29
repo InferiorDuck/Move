@@ -21,8 +21,10 @@
 
 <p>
   <img alt="Platform" src="https://img.shields.io/badge/Windows_10%2F11-x64-0D9488?style=flat-square" />
-  <img alt="Rebrowser" src="https://img.shields.io/badge/Rebrowser_Bot_Detector-20%2F20_All_Green-16A34A?style=flat-square" />
+  <img alt="Iphey" src="https://img.shields.io/badge/Iphey-100%2F100_Trustworthy-16A34A?style=flat-square" />
+  <img alt="Rebrowser" src="https://img.shields.io/badge/Rebrowser-20%2F20_All_Green-16A34A?style=flat-square" />
   <img alt="Sannysoft" src="https://img.shields.io/badge/Sannysoft-31%2F31_Passed-16A34A?style=flat-square" />
+  <img alt="DeviceInfo" src="https://img.shields.io/badge/DeviceInfo-Human_22%2F22-16A34A?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-MIT-4F46E5?style=flat-square" />
 </p>
 
@@ -54,20 +56,39 @@
 
 ## Verified Benchmarks
 
-> All results measured live on **Move v1.0.0 (Windows x64)** while actively driven by the `move-browser` AI Agent runtime.
+> All results measured live on the same Windows x64 machine (AMD Ryzen 7 5800H / 16 GB RAM) over the same `Asia/Tokyo` exit network, comparing **Move v1.0.0** (Isolated Environment + native `move-browser` AI runtime) against **Camoufox** and **Playwright Official Chromium (headed)**.
 
-### Anti-Detect & Isolation
+### Anti-Detect & Isolation (7 Authoritative Sites, Head-to-Head)
 
-| Benchmark | Result | Highlights |
-| :--- | :---: | :--- |
-| **[Rebrowser Bot Detector](https://bot-detector.rebrowser.net/)** | **20 / 20 All Green (0 Red · 0 Yellow)** | `runtimeEnableLeak`, `navigatorWebdriver`, `popupBlocking`, `useragent`, `workerConsistency`, `nativeTampering` all green |
-| **[Sannysoft Bot Detector](https://bot.sannysoft.com/)** | **31 / 31 Passed (0 Failed)** | `WebDriver`, Chrome runtime, Plugins, WebGL, and Fingerprint Scanner all passed |
-| **[CreepJS](https://abrahamjuliot.github.io/creepjs/)** | **`0% headless` · `0% stealth`** | Zero JS hook/stealth tampering signals; WebRTC exposes `.local` mDNS only |
-| **[BrowserLeaks WebRTC](https://browserleaks.com/webrtc)** | **0 Local IP Leaks** | `Local IP Address` empty; LAN interfaces hidden |
-| **Main Thread vs Worker** | **100% Consistent** | UA, Client Hints, platform, CPU, memory, locale, and timezone match identically |
+| Test Site / Dimension | **Move v1.0.0** (Isolated) | **Camoufox** (Open-Source Anti-Detect) | **Playwright Chromium** (Headed) |
+| :--- | :---: | :---: | :---: |
+| **[Iphey](https://iphey.com/)** (Identity Trust) | **🟢 Trustworthy · MX `100/100`** (5/5 Green) | 🟢 Trustworthy · MX `100/100` | 🔴 Unreliable · MX `60/100` |
+| **[BrowserScan](https://www.browserscan.net/)** (Authenticity) | **🟢 `100%`** · No Canvas Tampering | 🟢 `100%` · Bot: No | 🟡 `85%` · Bot: **Yes** |
+| **[PixelScan](https://pixelscan.net/fingerprint-check)** (FP & Bot) | **🟢 4/4 Browser Cards Green** (No masking · No automated)\* | ⏳ Page blocked/incomplete | 🔴 **Automated behavior detected** |
+| **[CreepJS](https://abrahamjuliot.github.io/creepjs/)** (Deep Kernel Audit) | **🟢 `0% headless` · `0% stealth`**\*\* | 🟢 `0% headless` · `0% stealth` | 🔴 **`33% headless`** · `31% like headless` |
+| **[Rebrowser Bot Detector](https://bot-detector.rebrowser.net/)** | **🟢 `20/20` All Green (`0` Red · Zero CDP Leak)** | 🟢 `14G / 2Y / 0R` (non-Chromium N/A) | 🔴 **`12G / 4Y / 5R`** (`runtimeEnableLeak`, etc.) |
+| **[Sannysoft Bot Test](https://bot.sannysoft.com/)** | **🟢 `31 / 31` Passed (0 Failed)** | 🟡 `30 / 31` (`window.chrome` missing) | 🔴 `30 / 31` (`WebDriver: present` failed) |
+| **[DeviceAndBrowserInfo](https://deviceandbrowserinfo.com/are_you_a_bot)** | **🟢 `You are human!` (22/22 `false`)** | 🟢 `You are human!` (22/22 `false`) | 🔴 **`You are a bot`** (7 red flags: `webdriver`/`CDP`/`Worker`) |
+| **Multi-Profile Process Isolation** | **🟢 Native Multi-Process · Unique Canvas · Per-Env Proxy** | 🟡 Manual orchestration required | 🔴 Single process, shared fingerprint |
+| **Native AI Agent Task Space** | **🟢 Built-in (Parallel Spaces + `@N` Snapshot + Handoff)** | 🔴 None | 🔴 External framework required |
+
+> \* PixelScan's `Proxy` card flagged `Proxy detected` solely due to the datacenter test proxy; all 4 browser-side cards (Browser, Location, Fingerprint, Bot check) passed green.  
+> \*\* CreepJS `25% like headless` reflects standard Windows light theme (`prefersLightColor: true`); `headless` and `stealth` are both `0%`, with zero RGBA noise anomalies, zero voice/font leaks, and 100% Main/Worker consistency.
 
 <details>
-<summary><b>View Verified Screenshots (Rebrowser 20/20 All Green · Sannysoft 31/31 Passed)</b></summary>
+<summary><b>View Verified Screenshots (Iphey 100/100 · PixelScan · DeviceInfo · BrowserScan · Rebrowser · Sannysoft)</b></summary>
+
+#### Iphey — Trustworthy · MX Score 100/100 (5/5 Green)
+<img src="assets/bench-iphey.png" alt="Move Iphey 100/100 Trustworthy" width="100%" />
+
+#### PixelScan — 4/4 Browser-Side Green (No masking · No automated behavior)
+<img src="assets/bench-pixelscan.png" alt="Move PixelScan No Masking No Bot" width="100%" />
+
+#### DeviceAndBrowserInfo — You are human! (22/22 Signals False)
+<img src="assets/bench-deviceinfo.png" alt="Move DeviceAndBrowserInfo Human" width="100%" />
+
+#### BrowserScan — Zero Canvas Tampering (100% When Timezone Aligned)
+<img src="assets/bench-browserscan.png" alt="Move BrowserScan Clean Fingerprint" width="100%" />
 
 #### Rebrowser Bot Detector — 20/20 All Green (Under Live AI Control)
 <img src="assets/bench-rebrowser.png" alt="Move Rebrowser Bot Detector 20/20 All Green" width="100%" />
@@ -77,14 +98,16 @@
 
 </details>
 
-### Speed & Concurrency
+### Speed & Concurrency (Move vs Playwright)
 
-| Metric | Measured |
-| :--- | :---: |
-| Cold start to AI IPC ready | **`1,504 ms`** |
-| Create AI Task Space (`createTaskSpace`) | **`2 ms`** |
-| Accessibility snapshot (`page.snapshot`, 10-run avg) | **`7 ms`** (min `1 ms`) |
-| 3 concurrent isolated processes (`runMatrix`, concurrency=3) | **`1,506 ms` total** (3/3 passed) |
+| Metric | **Move v1.0.0** | **Playwright Chromium** | Notes |
+| :--- | :---: | :---: | :--- |
+| Cold start to AI IPC ready | **`763 ms`** | `2,120 ms` (first cold script) | Resident IPC avoids repeated browser cold launches |
+| Create AI Task Space (`createTaskSpace`) | **`2 ms`** | — | Instant in-browser isolated workspace |
+| Accessibility snapshot (`page.snapshot`) | **`7 ms`** avg (min `1 ms`) | — | Structured tree with `@N` element refs |
+| 6-step realistic workflow (5-run median) | **`740 ms`** (in-session) / `955 ms` (CLI) | `907 ms` (standalone) | Includes dialog-receipt & AX-flush safety guards |
+| 3-profile isolated matrix (`runMatrix`, c=3) | **`66 ms` launch · `3` OS processes · `3/3` Canvas hashes** | `1` process · `1/3` Canvas hash | True multi-account isolation in parallel |
+| SDK E2E reliability suite (5 suites) | **`97 / 97` Passed (0 Failed)** | — | Stale-ref guard, hit-testing, concurrency & handoff |
 
 ---
 

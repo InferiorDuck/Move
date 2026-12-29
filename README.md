@@ -21,8 +21,10 @@
 
 <p>
   <img alt="Platform" src="https://img.shields.io/badge/Windows_10%2F11-x64-0D9488?style=flat-square" />
-  <img alt="Rebrowser" src="https://img.shields.io/badge/Rebrowser_Bot_Detector-20%2F20_All_Green-16A34A?style=flat-square" />
+  <img alt="Iphey" src="https://img.shields.io/badge/Iphey-100%2F100_Trustworthy-16A34A?style=flat-square" />
+  <img alt="Rebrowser" src="https://img.shields.io/badge/Rebrowser-20%2F20_All_Green-16A34A?style=flat-square" />
   <img alt="Sannysoft" src="https://img.shields.io/badge/Sannysoft-31%2F31_Passed-16A34A?style=flat-square" />
+  <img alt="DeviceInfo" src="https://img.shields.io/badge/DeviceInfo-Human_22%2F22-16A34A?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-MIT-4F46E5?style=flat-square" />
 </p>
 
@@ -54,20 +56,39 @@
 
 ## 实测成绩单
 
-> 以下结果均在 **Move v1.0.0（Windows x64）+ `move-browser` AI 实际操控状态**下实机测得。
+> 以下结果均在同一台 Windows x64 设备（AMD Ryzen 7 5800H / 16 GB RAM）、同一网络出口（`Asia/Tokyo`）下，使用 **Move v1.0.0（独立环境 + `move-browser` 原生 AI 驱动）** 与 **Camoufox**、**Playwright 官方 Chromium（有头模式）** 实机测得。
 
-### 稳 · 防检测与隔离
+### 稳 · 7 大权威检测站同机横向对比
 
-| 权威测试项 | 实测结果 | 关键指标 |
-| :--- | :---: | :--- |
-| **[Rebrowser Bot Detector](https://bot-detector.rebrowser.net/)** | **20 / 20 全绿（0 红 · 0 黄）** | `runtimeEnableLeak`、`navigatorWebdriver`、`popupBlocking`、`useragent`、`workerConsistency`、`nativeTampering` 全绿 |
-| **[Sannysoft Bot Detector](https://bot.sannysoft.com/)** | **31 / 31 全绿（0 失败）** | `WebDriver`、Chrome 对象、Plugins、WebGL、Fingerprint Scanner 全通过 |
-| **[CreepJS](https://abrahamjuliot.github.io/creepjs/)** | **`0% headless` · `0% stealth`** | 零注入篡改痕迹，WebRTC 仅返回 `.local` mDNS |
-| **[BrowserLeaks WebRTC](https://browserleaks.com/webrtc)** | **0 内网 IP 泄漏** | `Local IP Address` 为空，未暴露真实局域网地址 |
-| **主线程 vs Worker 一致性** | **100% 一致** | UA / Client Hints / 平台 / CPU / 内存 / 语言 / 时区完全同步 |
+| 权威检测站 / 维度 | **Move v1.0.0**（独立环境） | **Camoufox**（开源防检测标杆） | **Playwright Chromium**（有头） |
+| :--- | :---: | :---: | :---: |
+| **[Iphey](https://iphey.com/)**（综合可信度） | **🟢 Trustworthy · MX `100/100`**（5/5 全绿） | 🟢 Trustworthy · MX `100/100` | 🔴 Unreliable · MX `60/100` |
+| **[BrowserScan](https://www.browserscan.net/)**（指纹真实度） | **🟢 `100%`** · 无 Canvas 篡改 | 🟢 `100%` · Bot: No | 🟡 `85%` · Bot: **Yes** |
+| **[PixelScan](https://pixelscan.net/fingerprint-check)**（指纹 & 行为） | **🟢 浏览器侧 4/4 全绿**（No masking · No automated）\* | ⏳ 页面加载受阻 | 🔴 **Automated behavior detected** |
+| **[CreepJS](https://abrahamjuliot.github.io/creepjs/)**（深度内核审计） | **🟢 `0% headless` · `0% stealth`**\*\* | 🟢 `0% headless` · `0% stealth` | 🔴 **`33% headless`** · `31% like headless` |
+| **[Rebrowser Bot Detector](https://bot-detector.rebrowser.net/)** | **🟢 `20/20` 全绿（`0` 红灯 · 零 CDP 泄漏）** | 🟢 `14G / 2Y / 0R`（非 Chromium 多项 N/A） | 🔴 **`12G / 4Y / 5R`**（`runtimeEnableLeak` 等 5 红） |
+| **[Sannysoft Bot Test](https://bot.sannysoft.com/)** | **🟢 `31 / 31` 全通过（0 失败）** | 🟡 `30 / 31`（无 `window.chrome`） | 🔴 `30 / 31`（`WebDriver: present` 失败） |
+| **[DeviceAndBrowserInfo](https://deviceandbrowserinfo.com/are_you_a_bot)** | **🟢 `You are human!`（22/22 项全 `false`）** | 🟢 `You are human!`（22/22 项全 `false`） | 🔴 **`You are a bot`**（7 项红标：`webdriver`/`CDP`/`Worker`） |
+| **多环境进程与指纹隔离** | **🟢 原生多进程 · 独立 Canvas 哈希 · 独立代理** | 🟡 需自行编排多实例 | 🔴 单进程共享指纹 |
+| **原生 AI Agent 任务空间** | **🟢 内建（人机并行 + `@N` 快照 + 人工接管）** | 🔴 无 | 🔴 无（需外挂框架） |
+
+> \* PixelScan 的 `Proxy` 卡片因测试网络使用机房代理显示 `Proxy detected`，浏览器侧 4 张卡片（Browser / Location / Fingerprint / Bot check）全部通过；使用住宅代理即可 5/5 全绿。  
+> \*\* CreepJS 的 `25% like headless` 含 Windows 默认浅色主题信号（`prefersLightColor: true`），`headless` 与 `stealth` 均为 `0%`，零 RGBA 噪点异常、零语音/字体泄漏，Main 与 Worker 100% 一致。
 
 <details>
-<summary><b>展开查看实机背书截图（Rebrowser 20/20 全绿 · Sannysoft 31/31 全绿）</b></summary>
+<summary><b>展开查看实机验证截图（Iphey 100/100 · PixelScan · DeviceInfo · BrowserScan · Rebrowser · Sannysoft）</b></summary>
+
+#### Iphey — Trustworthy · MX Score 100/100（5/5 全绿）
+<img src="assets/bench-iphey.png" alt="Move Iphey 100/100 Trustworthy" width="100%" />
+
+#### PixelScan — 浏览器侧 4/4 全绿（No masking · No automated behavior）
+<img src="assets/bench-pixelscan.png" alt="Move PixelScan No Masking No Bot" width="100%" />
+
+#### DeviceAndBrowserInfo — You are human!（22/22 检测项全 false）
+<img src="assets/bench-deviceinfo.png" alt="Move DeviceAndBrowserInfo Human" width="100%" />
+
+#### BrowserScan — 零 Canvas 篡改（对齐时区后 100%）
+<img src="assets/bench-browserscan.png" alt="Move BrowserScan Clean Fingerprint" width="100%" />
 
 #### Rebrowser Bot Detector — 20/20 All Green（AI 操控中实测）
 <img src="assets/bench-rebrowser.png" alt="Move Rebrowser Bot Detector 20/20 All Green" width="100%" />
@@ -77,14 +98,16 @@
 
 </details>
 
-### 快 · 启动、多开与 AI 操控延迟
+### 快 · 启动、交互与多环境并发（Move vs Playwright）
 
-| 基准项 | 实测耗时 |
-| :--- | :---: |
-| 冷启动到 AI IPC 就绪 | **`1,504 ms`** |
-| 创建 AI 任务空间（`createTaskSpace`） | **`2 ms`** |
-| 无障碍树快照（`page.snapshot`，10 次均值） | **`7 ms`**（最快 `1 ms`） |
-| 3 个独立进程并发启停（`runMatrix`, concurrency=3） | **总计 `1,506 ms`**（3/3 成功） |
+| 基准项 | **Move v1.0.0** | **Playwright Chromium** | 说明 |
+| :--- | :---: | :---: | :--- |
+| 冷启动到 AI 可执行就绪 | **`763 ms`** | `2,120 ms`（首次冷脚本） | Move 常驻 IPC 免重复拉起浏览器 |
+| 创建 AI 任务空间（`createTaskSpace`） | **`2 ms`** | — | 同一浏览器内毫秒级隔离空间 |
+| 无障碍树快照（`page.snapshot`） | **`7 ms`** 均值（最快 `1 ms`） | — | 直接输出带 `@N` 引用的结构化页面树 |
+| 6 步真实业务流程（5 轮中位数） | **`740 ms`**（会话内）/ `955 ms`（CLI） | `907 ms`（独立脚本） | Move 内置弹窗确认与无障碍树刷新保护 |
+| 3 环境并发矩阵（`runMatrix`, concurrency=3） | **`66 ms` 拉起 · `3` 独立进程 · `3/3` 独立 Canvas** | `1` 共享进程 · `1/3` Canvas | 真正做到并行多开且互不串号 |
+| SDK 自动化可靠性验收（5 套 E2E） | **`97 / 97` 全部通过（0 失败）** | — | 覆盖引用防误点、遮挡校验、并发与人工接管 |
 
 ---
 

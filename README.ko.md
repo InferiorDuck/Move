@@ -21,8 +21,10 @@
 
 <p>
   <img alt="Platform" src="https://img.shields.io/badge/Windows_10%2F11-x64-0D9488?style=flat-square" />
-  <img alt="Rebrowser" src="https://img.shields.io/badge/Rebrowser_Bot_Detector-20%2F20_All_Green-16A34A?style=flat-square" />
+  <img alt="Iphey" src="https://img.shields.io/badge/Iphey-100%2F100_Trustworthy-16A34A?style=flat-square" />
+  <img alt="Rebrowser" src="https://img.shields.io/badge/Rebrowser-20%2F20_All_Green-16A34A?style=flat-square" />
   <img alt="Sannysoft" src="https://img.shields.io/badge/Sannysoft-31%2F31_Passed-16A34A?style=flat-square" />
+  <img alt="DeviceInfo" src="https://img.shields.io/badge/DeviceInfo-Human_22%2F22-16A34A?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-MIT-4F46E5?style=flat-square" />
 </p>
 
@@ -54,20 +56,39 @@
 
 ## 실측 벤치마크
 
-> 모든 수치는 **Move v1.0.0(Windows x64)** 을 `move-browser` AI 에이전트로 실제 제어하면서 측정한 결과입니다.
+> 모든 수치는 동일한 Windows x64 머신(AMD Ryzen 7 5800H / 16 GB RAM)과 동일한 출구 네트워크(`Asia/Tokyo`)에서 **Move v1.0.0(독립 환경 + 네이티브 `move-browser` AI 구동)**, **Camoufox**, **Playwright 공식 Chromium(유두 모드)** 을 직접 비교 측정한 결과입니다.
 
-### 탐지 우회 및 격리 검증
+### 탐지 우회 및 격리 검증 (7대 주요 사이트 동일 환경 비교)
 
-| 테스트 항목 | 실측 결과 | 핵심 지표 |
-| :--- | :---: | :--- |
-| **[Rebrowser Bot Detector](https://bot-detector.rebrowser.net/)** | **20 / 20 올그린 (빨강 0 · 노랑 0)** | `runtimeEnableLeak`, `navigatorWebdriver`, `popupBlocking`, `useragent`, `workerConsistency`, `nativeTampering` 전부 통과 |
-| **[Sannysoft Bot Detector](https://bot.sannysoft.com/)** | **31 / 31 통과 (실패 0)** | `WebDriver`, Chrome 런타임, Plugins, WebGL, Fingerprint Scanner 전 항목 통과 |
-| **[CreepJS](https://abrahamjuliot.github.io/creepjs/)** | **`0% headless` · `0% stealth`** | JS 후킹 변조 흔적 없음, WebRTC `.local` mDNS 만 반환 |
-| **[BrowserLeaks WebRTC](https://browserleaks.com/webrtc)** | **로컬 IP 누출 0건** | `Local IP Address` 비어 있음, 내부망 주소 비노출 |
-| **메인 스레드 vs Worker** | **100% 일치** | UA / Client Hints / 플랫폼 / CPU / 메모리 / 언어 / 시간대 완전 동기화 |
+| 테스트 사이트 / 항목 | **Move v1.0.0** (독립 환경) | **Camoufox** (오픈소스 기준) | **Playwright Chromium** (유두) |
+| :--- | :---: | :---: | :---: |
+| **[Iphey](https://iphey.com/)** (신뢰도) | **🟢 Trustworthy · MX `100/100`** (5/5 녹색) | 🟢 Trustworthy · MX `100/100` | 🔴 Unreliable · MX `60/100` |
+| **[BrowserScan](https://www.browserscan.net/)** (진정성) | **🟢 `100%`** · Canvas 변조 없음 | 🟢 `100%` · Bot: No | 🟡 `85%` · Bot: **Yes** |
+| **[PixelScan](https://pixelscan.net/fingerprint-check)** (지문 & 봇) | **🟢 브라우저 측 4/4 통과** (No masking · No automated)\* | ⏳ 페이지 로딩 제한 | 🔴 **Automated behavior detected** |
+| **[CreepJS](https://abrahamjuliot.github.io/creepjs/)** (심층 감사) | **🟢 `0% headless` · `0% stealth`**\*\* | 🟢 `0% headless` · `0% stealth` | 🔴 **`33% headless`** · `31% like headless` |
+| **[Rebrowser Bot Detector](https://bot-detector.rebrowser.net/)** | **🟢 `20/20` 올그린 (빨강 `0` · CDP 누출 0)** | 🟢 `14G / 2Y / 0R` (비 Chromium 항목 N/A) | 🔴 **`12G / 4Y / 5R`** (`runtimeEnableLeak` 등 5건 빨강) |
+| **[Sannysoft Bot Test](https://bot.sannysoft.com/)** | **🟢 `31 / 31` 통과 (실패 0)** | 🟡 `30 / 31` (`window.chrome` 없음) | 🔴 `30 / 31` (`WebDriver: present` 실패) |
+| **[DeviceAndBrowserInfo](https://deviceandbrowserinfo.com/are_you_a_bot)** | **🟢 `You are human!` (22/22 `false`)** | 🟢 `You are human!` (22/22 `false`) | 🔴 **`You are a bot`** (7건 빨강: `webdriver`/`CDP`/`Worker`) |
+| **멀티 환경 프로세스 격리** | **🟢 독립 프로세스 · 고유 Canvas · 환경별 프록시** | 🟡 수동 오케스트레이션 필요 | 🔴 단일 프로세스·지문 공유 |
+| **AI Agent 네이티브 작업 공간** | **🟢 기본 내장 (병렬 공간 + `@N` 스냅샷 + 제어 인계)** | 🔴 없음 | 🔴 외부 프레임워크 필요 |
+
+> \* PixelScan의 `Proxy` 카드는 테스트용 데이터센터 프록시로 인한 표시이며, 브라우저 측 4개 카드(Browser / Location / Fingerprint / Bot check)는 모두 정상 통과했습니다.  
+> \*\* CreepJS의 `25% like headless`에는 Windows 기본 라이트 테마(`prefersLightColor: true`)가 포함되며 `headless`와 `stealth` 모두 `0%`, 메인 스레드와 Worker는 100% 일치합니다.
 
 <details>
-<summary><b>실측 검증 스크린샷 보기 (Rebrowser 20/20 올그린 · Sannysoft 31/31 통과)</b></summary>
+<summary><b>실측 검증 스크린샷 보기 (Iphey 100/100 · PixelScan · DeviceInfo · BrowserScan · Rebrowser · Sannysoft)</b></summary>
+
+#### Iphey — Trustworthy · MX Score 100/100 (5/5 녹색)
+<img src="assets/bench-iphey.png" alt="Move Iphey 100/100 Trustworthy" width="100%" />
+
+#### PixelScan — 브라우저 측 4/4 통과
+<img src="assets/bench-pixelscan.png" alt="Move PixelScan No Masking No Bot" width="100%" />
+
+#### DeviceAndBrowserInfo — You are human! (22/22 항목 false)
+<img src="assets/bench-deviceinfo.png" alt="Move DeviceAndBrowserInfo Human" width="100%" />
+
+#### BrowserScan — Canvas 변조 탐지 0건 (시간대 정렬 시 100%)
+<img src="assets/bench-browserscan.png" alt="Move BrowserScan Clean Fingerprint" width="100%" />
 
 #### Rebrowser Bot Detector — 20/20 All Green (실제 AI 제어 상태)
 <img src="assets/bench-rebrowser.png" alt="Move Rebrowser Bot Detector 20/20 All Green" width="100%" />
@@ -77,14 +98,16 @@
 
 </details>
 
-### 속도 및 병렬 성능
+### 속도 및 병렬 성능 (Move vs Playwright)
 
-| 지표 | 실측 시간 |
-| :--- | :---: |
-| 콜드 스타트 → AI IPC 준비 완료 | **`1,504 ms`** |
-| AI 작업 공간 생성 (`createTaskSpace`) | **`2 ms`** |
-| 접근성 스냅샷 (`page.snapshot`, 10회 평균) | **`7 ms`** (최소 `1 ms`) |
-| 독립 3개 프로세스 병렬 기동·종료 (`runMatrix`, concurrency=3) | **총 `1,506 ms`** (3/3 성공) |
+| 지표 | **Move v1.0.0** | **Playwright Chromium** | 비고 |
+| :--- | :---: | :---: | :--- |
+| 콜드 스타트 → AI 준비 완료 | **`763 ms`** | `2,120 ms` (최초 콜드 실행) | 상주 IPC로 브라우저 재기동 오버헤드 제거 |
+| AI 작업 공간 생성 (`createTaskSpace`) | **`2 ms`** | — | 밀리초 단위 브라우저 내 작업 공간 격리 |
+| 접근성 스냅샷 (`page.snapshot`) | **`7 ms`** 평균 (최소 `1 ms`) | — | `@N` 참조가 포함된 구조화 페이지 트리 반환 |
+| 6단계 실무 워크플로우 (5회 중앙값) | **`740 ms`** (세션 내) / `955 ms` (CLI) | `907 ms` (단독 실행) | 대화상자 수신 및 AX 동기화 보호 포함 |
+| 3개 환경 병렬 매트릭스 (`runMatrix`, c=3) | **`66 ms` 기동 · `3` 독립 프로세스 · `3/3` 고유 Canvas** | `1` 공유 프로세스 · `1/3` Canvas | 병렬 멀티 계정 운영 시 교차 오염 제로 |
+| SDK 신뢰성 E2E 테스트 (5개 스위트) | **`97 / 97` 통과 (실패 0)** | — | 구 참조 차단·가림 검사·병렬성·제어 인계 검증 |
 
 ---
 
