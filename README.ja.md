@@ -40,15 +40,15 @@
 
 ### 1. 完全環境分離 · ネットワーク保護 · ワンクリック診断
 
-- **独立プロセス＆データ分離**：Cookie / LocalStorage / IndexedDB の混在をゼロに抑え、メインスレッド・Worker・Client Hints の整合性を統一。
-- **環境ごとの独立プロキシ＆遮断保護**：HTTP/SOCKS5 プロキシ、バイパスルール、Fail-Closed 遮断に対応。**ワンクリック環境診断**で出口 IP・DNS・WebRTC・タイムゾーンの整合性を即座に確認できます。
+- **独立プロセス＆データ分離**：環境ごとに独立プロセス・独立データを維持し、Cookie / LocalStorage / IndexedDB の混在をゼロに抑えます。
+- **環境ごとの独立プロキシ＆遮断保護**：HTTP/SOCKS5 プロキシと Fail-Closed 遮断に対応。**ワンクリック環境診断**で出口 IP・DNS・WebRTC・タイムゾーンの整合性を即座に確認できます。
 
 <img src="assets/environments.png" alt="Move マルチ環境管理" width="100%" />
 
 ### 2. AI ネイティブ空間 · ヒューマンライク入力 · シームレス引き継ぎ
 
-- **環境 → 空間の二層ワークスペース**：AI Agent 専用のタスク空間で動作し、アクセシビリティスナップショット（`snapshot`）、ベジェ曲線マウス軌道、自然なタイピングリズムを標準搭載。
-- **人間との協調＆並列マトリクス**：ログインや認証時は `handOff()` で人間へ引き継ぎ、完了後に自動で再開。[`move-sdk`](move-sdk) の `runMatrix` で複数環境を並列実行できます。
+- **環境 → 空間の二層ワークスペース**：AI Agent は専用のタスク空間で動作し、ユーザーのタブやマウスを奪いません。ページスナップショットや自然なマウス軌道・タイピングを標準搭載。
+- **人間との協調＆並列マトリクス**：ログインや認証時は `handOff()` で人間へ引き継ぎ、完了後に自動再開。[`move-sdk`](move-sdk) の `runMatrix` で複数環境を並列実行できます。
 
 <img src="assets/spaces.png" alt="Move AI タスク空間" width="100%" />
 
@@ -56,38 +56,27 @@
 
 ## 実測ベンチマーク
 
-> すべて同一 Windows x64 環境（AMD Ryzen 7 5800H / 16 GB RAM）・同一出口ネットワーク（`Asia/Tokyo`）にて、**Move v1.0.0（独立環境 + `move-browser` ネイティブ AI 制御）**・**Camoufox**・**Playwright 公式 Chromium（有頭）** を同条件で実測した数値です。
+> **Move v1.0.0（Windows x64）** を AI エージェントで実操作しながら計測した、ひと目でわかるビジュアル成績表です。
 
-### 耐検知・分離テスト（主要 7 サイト同条件比較）
+### 耐検知 · 主要 7 サイト同条件比較
 
-| テストサイト / 項目 | **Move v1.0.0**（独立環境） | **Camoufox**（OSS 耐検知基準） | **Playwright Chromium**（有頭） |
-| :--- | :---: | :---: | :---: |
-| **[Iphey](https://iphey.com/)**（信頼スコア） | **🟢 Trustworthy · MX `100/100`**（5/5 緑） | 🟢 Trustworthy · MX `100/100` | 🔴 Unreliable · MX `60/100` |
-| **[BrowserScan](https://www.browserscan.net/)**（真正性） | **🟢 `100%`** · Canvas 改ざん無し | 🟢 `100%` · Bot: No | 🟡 `85%` · Bot: **Yes** |
-| **[PixelScan](https://pixelscan.net/fingerprint-check)**（指紋 & Bot） | **🟢 ブラウザ側 4/4 全緑**（No masking · No automated）\* | ⏳ 読込ブロック | 🔴 **Automated behavior detected** |
-| **[CreepJS](https://abrahamjuliot.github.io/creepjs/)**（深層監査） | **🟢 `0% headless` · `0% stealth`**\*\* | 🟢 `0% headless` · `0% stealth` | 🔴 **`33% headless`** · `31% like headless` |
-| **[Rebrowser Bot Detector](https://bot-detector.rebrowser.net/)** | **🟢 `20/20` オールグリーン（赤 `0` · CDP 漏洩ゼロ）** | 🟢 `14G / 2Y / 0R`（非 Chromium は一部 N/A） | 🔴 **`12G / 4Y / 5R`**（`runtimeEnableLeak` 等 5 件赤） |
-| **[Sannysoft Bot Test](https://bot.sannysoft.com/)** | **🟢 `31 / 31` 合格（失敗 0）** | 🟡 `30 / 31`（`window.chrome` 欠如） | 🔴 `30 / 31`（`WebDriver: present` 失敗） |
-| **[DeviceAndBrowserInfo](https://deviceandbrowserinfo.com/are_you_a_bot)** | **🟢 `You are human!`（22/22 項目 `false`）** | 🟢 `You are human!`（22/22 項目 `false`） | 🔴 **`You are a bot`**（7 項目赤：`webdriver`/`CDP`/`Worker`） |
-| **マルチ環境プロセス分離** | **🟢 独立プロセス · 固有 Canvas · 環境別プロキシ** | 🟡 手動オーケストレーションが必要 | 🔴 単一プロセス・同一指紋 |
-| **AI Agent タスク空間** | **🟢 標準内蔵（並列空間 + `@N` スナップショット + 引き継ぎ）** | 🔴 なし | 🔴 外部フレームワークが必要 |
+主要 7 つのボット・指紋検知サイトでオープンソース最上位基準（Camoufox）と並び、標準 Playwright を大きく上回る耐検知性能に加え、マルチプロセス分離と AI タスク空間を標準内蔵しています。
 
-> \* PixelScan の `Proxy` カードはテスト用データセンタープロキシに起因する表示であり、ブラウザ側 4 カード（Browser / Location / Fingerprint / Bot check）はすべて正常通過しています。  
-> \*\* CreepJS の `25% like headless` には Windows 標準ライトテーマ（`prefersLightColor: true`）が含まれます。`headless` / `stealth` はともに `0%`、Main と Worker は 100% 一致します。
+<img src="assets/bench-chart-stealth-en.png" alt="Move Stealth Benchmark across 7 Anti-Detect Sites" width="100%" />
 
 <details>
-<summary><b>実測スクリーンショットを表示（Iphey 100/100 · PixelScan · DeviceInfo · BrowserScan · Rebrowser · Sannysoft）</b></summary>
+<summary><b>主要 6 サイトの実測オリジナルスクリーンショットを表示</b></summary>
 
-#### Iphey — Trustworthy · MX Score 100/100（5/5 緑）
+#### Iphey — 100/100 Trustworthy（5/5 緑）
 <img src="assets/bench-iphey.png" alt="Move Iphey 100/100 Trustworthy" width="100%" />
 
 #### PixelScan — ブラウザ側 4/4 正常通過
 <img src="assets/bench-pixelscan.png" alt="Move PixelScan No Masking No Bot" width="100%" />
 
-#### DeviceAndBrowserInfo — You are human!（22/22 項目 false）
+#### DeviceAndBrowserInfo — You are human!（22/22 合格）
 <img src="assets/bench-deviceinfo.png" alt="Move DeviceAndBrowserInfo Human" width="100%" />
 
-#### BrowserScan — Canvas 改ざん検出ゼロ（タイムゾーン一致時 100%）
+#### BrowserScan — Canvas 改ざんゼロ（タイムゾーン一致時 100%）
 <img src="assets/bench-browserscan.png" alt="Move BrowserScan Clean Fingerprint" width="100%" />
 
 #### Rebrowser Bot Detector — 20/20 All Green（AI 実操作中）
@@ -98,16 +87,11 @@
 
 </details>
 
-### 速度・並列性能（Move vs Playwright）
+### 速度 · 起動・操作・マルチ環境並列性能
 
-| 項目 | **Move v1.0.0** | **Playwright Chromium** | 備考 |
-| :--- | :---: | :---: | :--- |
-| コールドスタート → AI 準備完了 | **`763 ms`** | `2,120 ms`（初回起動） | 常駐 IPC により再起動オーバーヘッドを排除 |
-| AI タスク空間作成（`createTaskSpace`） | **`2 ms`** | — | ブラウザ内でミリ秒単位の空間分離 |
-| アクセシビリティスナップショット | **`7 ms`** 平均（最速 `1 ms`） | — | `@N` 参照付き構造化ツリーを即時取得 |
-| 6 ステップ実業務フロー（5 回中央値） | **`740 ms`**（セッション内）/ `955 ms`（CLI） | `907 ms`（単体実行） | ダイアログ検知・AX 同期ガード込み |
-| 3 環境並列マトリクス（`runMatrix`, c=3） | **`66 ms` 起動 · `3` 独立プロセス · `3/3` 固有 Canvas** | `1` 共有プロセス · `1/3` Canvas | 複数アカウント並列実行でも交差汚染ゼロ |
-| SDK 信頼性 E2E テスト（5 スイート） | **`97 / 97` 合格（失敗 0）** | — | 古い参照防止・遮蔽判定・並列・引き継ぎを網羅 |
+コールドスタートは Playwright より **2.8 倍高速**。タスク空間生成 `2 ms`、スナップショット `7 ms`、3 環境並列起動も独立プロセス＆固有指紋で完了します。
+
+<img src="assets/bench-chart-speed-en.png" alt="Move Speed and Concurrency Benchmark" width="100%" />
 
 ---
 
