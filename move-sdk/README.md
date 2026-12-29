@@ -80,6 +80,17 @@ await page.mouse.wheel(0, 480);
 await page.keyboard.type('Hello Move Browser', { delay: 55 });
 ```
 
+## 自行修改与重新构建
+
+你可以直接修改 `src/` 中的定位算法、拟人化鼠标/键盘节奏或任务空间封装，再重新编译为 `dist/bundle.js` 替换 Move 安装目录下的 `move-sdk/bundle.js`：
+
+```powershell
+cd move-sdk
+npm install
+npm run build
+# 将生成的 dist/bundle.js 复制覆盖 Move 安装目录中的 move-sdk/bundle.js
+```
+
 ## 通过命令行运行
 
 确保已安装并启动 Move 浏览器后，使用安装目录中的 `move-browser.exe` 执行脚本：

@@ -118,8 +118,9 @@ move-browser nodejs ./demo.mjs
 
 | パス | 内容 |
 | :--- | :--- |
-| [`move-sdk/`](move-sdk) | TypeScript 制御 SDK（タスク空間・並列マトリクス・自然入力） |
+| [`move-sdk/`](move-sdk) | TypeScript 制御 SDK（カスタマイズ＆`npm run build` 再ビルド対応） |
 | [`skills/move-browser/`](skills/move-browser) | 主要 AI コーディングエージェント向け Skill |
+| [`examples/`](examples) | 実行サンプル（スナップショット・`handOff`・並列 `runMatrix`） |
 | [Releases `v1.0.0`](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0) | Windows x64 インストーラー＆ SHA-256 チェックサム |
 
 ---

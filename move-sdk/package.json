@@ -4,8 +4,16 @@
   "description": "TypeScript SDK for driving Move AI Fingerprint Browser, isolated environments, task spaces, and humanized input.",
   "type": "module",
   "license": "MIT",
-  "main": "src/index.ts",
+  "main": "dist/bundle.js",
   "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2"
+  },
   "author": "InferiorDuck",
   "repository": {
     "type": "git",
