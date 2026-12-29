@@ -126,4 +126,4 @@ move-browser nodejs ./demo.mjs
 
 ## ライセンス
 
-本リポジトリの SDK・Skill・ドキュメントは [MIT License](LICENSE) の下で公開されています。ブラウザインストーラーは [Releases](https://github.com/InferiorDuck/Move/releases) から無償配布され、サードパーティライセンス表記はインストール先に同梱されています。
+本リポジトリのコードおよびドキュメントは [MIT License](LICENSE) の下で公開されています。インストーラーは [Releases](https://github.com/InferiorDuck/Move/releases) からダウンロードできます。

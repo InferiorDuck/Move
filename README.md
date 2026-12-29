@@ -126,4 +126,4 @@ move-browser nodejs ./demo.mjs
 
 ## 许可
 
-本仓库中的 SDK、Skill 与文档基于 [MIT License](LICENSE) 开源；客户端安装包通过 [Releases](https://github.com/InferiorDuck/Move/releases) 免费分发，第三方组件声明随安装包附带。
+本仓库代码与文档基于 [MIT License](LICENSE) 开源；客户端安装程序请前往 [Releases](https://github.com/InferiorDuck/Move/releases) 下载。

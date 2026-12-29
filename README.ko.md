@@ -126,4 +126,4 @@ move-browser nodejs ./demo.mjs
 
 ## 라이선스
 
-이 저장소의 SDK, Skill 및 문서는 [MIT License](LICENSE)로 공개됩니다. 클라이언트 설치 프로그램은 [Releases](https://github.com/InferiorDuck/Move/releases)를 통해 무료로 배포되며, 서드파티 라이선스 고지는 설치 디렉터리에 함께 포함됩니다.
+이 저장소의 코드와 문서는 [MIT License](LICENSE)로 공개됩니다. 데스크톱 설치 프로그램은 [Releases](https://github.com/InferiorDuck/Move/releases)에서 내려받을 수 있습니다.

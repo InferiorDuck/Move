@@ -126,4 +126,4 @@ move-browser nodejs ./demo.mjs
 
 ## License
 
-The SDK, Agent Skill, and documentation in this repository are released under the [MIT License](LICENSE). Browser installers are distributed free of charge via [Releases](https://github.com/InferiorDuck/Move/releases), with third-party license notices bundled in the installation directory.
+Code and documentation in this repository are licensed under the [MIT License](LICENSE). Download the desktop installer from [Releases](https://github.com/InferiorDuck/Move/releases).

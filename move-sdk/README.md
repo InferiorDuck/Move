@@ -2,7 +2,7 @@
 
 `move-sdk` 是 **Move** 浏览器的开源 TypeScript/JavaScript 控制层。安装 Move 客户端后，内置运行时会自动将 SDK 注入到通过 `move-browser nodejs` 执行的脚本全局作用域中，无需额外 `npm install`。
 
-> 本目录仅包含外围控制与编排 SDK 源码（MIT 协议）；Move 浏览器本体与底层内核以闭源二进制形式通过 [GitHub Releases](https://github.com/InferiorDuck/Move/releases) 分发。
+> 本目录包含 `move-sdk` 的 TypeScript 源码与接口文档（MIT 协议）；Move 浏览器安装包请前往 [GitHub Releases](https://github.com/InferiorDuck/Move/releases) 下载。
 
 ## 模块说明
 
