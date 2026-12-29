@@ -1,0 +1,338 @@
+import { Data, delay } from './transport';
+import { Wire, call, target, release } from './targets';
+
+export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Data>) {
+  let x = 0,
+    y = 0,
+    buttons = 0,
+    modifiers = 0;
+  const rand = (min: number, max: number) => min + Math.random() * (max - min);
+  const randInt = (min: number, max: number) => Math.round(rand(min, max));
+  // Minimum-jerk human arm velocity profile: smooth start, cruise, and soft settle.
+  const minJerk = (u: number) => u * u * u * (10 + u * (-15 + 6 * u));
+  const masks: Data = { left: 1, right: 2, middle: 4 };
+  const keys: Data = {
+    Enter: 13,
+    Tab: 9,
+    Backspace: 8,
+    Escape: 27,
+    Delete: 46,
+    Space: 32,
+    ArrowDown: 40,
+    ArrowUp: 38,
+    ArrowLeft: 37,
+    ArrowRight: 39,
+    Home: 36,
+    End: 35,
+    Shift: 16,
+    Control: 17,
+    Alt: 18,
+    Meta: 91,
+  };
+  const mods: Data = { Shift: 8, Control: 2, Alt: 1, Meta: 4 };
+  async function key(k: string, down: boolean) {
+    if (mods[k]) modifiers = down ? modifiers | mods[k] : modifiers & ~mods[k];
+    const letter = /^[a-z]$/i.test(k);
+    const code = letter
+      ? 'Key' + k.toUpperCase()
+      : /^\d$/.test(k)
+        ? 'Digit' + k
+        : mods[k]
+          ? k + 'Left'
+          : k;
+    const name = k === 'Space' ? ' ' : letter && modifiers & 8 ? k.toUpperCase() : k;
+    const text = name.length === 1 ? name : k === 'Enter' ? '\r' : '';
+    return w.send('Input.dispatchKeyEvent', {
+      type: down ? 'keyDown' : 'keyUp',
+      modifiers,
+      key: name,
+      code,
+      windowsVirtualKeyCode: keys[k] ?? (name.length === 1 ? name.toUpperCase().charCodeAt(0) : 0),
+      text: down && !(modifiers & 7) ? text : '',
+    });
+  }
+  async function press(chord: string, o: Data = {}) {
+    const parts = chord === '+' ? ['+'] : chord.split('+');
+    const held: string[] = [];
+    try {
+      for (const k of parts) {
+        await key(k, true);
+        held.unshift(k);
+      }
+      if (o.delay) await delay(o.delay);
+    } finally {
+      for (const k of held) await key(k, false);
+    }
+  }
+  const insert = (text: string) => w.send('Input.insertText', { text });
+  const keyboard = {
+    down: (k: string) => perform(() => key(k, true)),
+    up: (k: string) => perform(() => key(k, false)),
+    press: (k: string, o?: Data) => perform(() => press(k, o)),
+    type: (text: string, o: Data = {}) =>
+      perform(async () => {
+        const smooth = o.smooth !== false;
+        const base = !smooth ? 0 : (o.delay ?? 46);
+        const vary = smooth && o.jitter !== false && base > 0;
+        let prev = '';
+        let sincePause = 0;
+        let nextPauseAt = randInt(12, 18);
+        let first = true;
+        for (const ch of text) {
+          if (!first && base > 0) {
+            let wait = base;
+            if (vary) {
+              wait = base * rand(0.6, 1.5);
+              if (ch === prev) wait *= 0.72;
+              if (/[ ,.!?;:，。！？；：\n]/.test(prev)) wait += rand(25, 70);
+              if (++sincePause >= nextPauseAt) {
+                wait += rand(65, 130);
+                sincePause = 0;
+                nextPauseAt = randInt(12, 18);
+              }
+            }
+            await delay(Math.max(8, Math.round(wait)));
+          }
+          first = false;
+          const hold = vary ? randInt(16, 40) : 0;
+          if (ch.length === 1 && ch.charCodeAt(0) < 128)
+            await press(ch === '\n' ? 'Enter' : ch, hold ? { delay: hold } : undefined);
+          else await insert(ch);
+          prev = ch;
+        }
+      }),
+    insertText: (text: string) => perform(() => insert(text)),
+    paste: (text: string) =>
+      perform(async () => {
+        const accepted = await w.send('Runtime.evaluate', {
+          expression:
+            '(' +
+            function (value: string) {
+              const data = new DataTransfer();
+              data.setData('text/plain', value);
+              return document.activeElement?.dispatchEvent(
+                new ClipboardEvent('paste', {
+                  clipboardData: data,
+                  bubbles: true,
+                  cancelable: true,
+                }),
+              );
+            } +
+            ')(' +
+            JSON.stringify(text) +
+            ')',
+          returnByValue: true,
+        });
+        if (accepted.result.value) await insert(text);
+      }),
+  };
+  const pointer = (type: string, extra: Data = {}) =>
+    w.send('Input.dispatchMouseEvent', { type, x, y, buttons, modifiers, ...extra });
+  async function moveTo(tx: number, ty: number, o: Data = {}) {
+    if (typeof o.label === 'string') {
+      await w.cmd('animationHighlightMouseToPosition', { x: tx, y: ty, label: o.label });
+    }
+    const sx = x,
+      sy = y,
+      dx = tx - sx,
+      dy = ty - sy,
+      distance = Math.hypot(dx, dy);
+    const smooth = o.smooth !== false && distance > 12 && o.steps !== 1;
+    if (!smooth) {
+      x = tx;
+      y = ty;
+      await pointer('mouseMoved', { button: buttons & 1 ? 'left' : 'none' });
+      return;
+    }
+    const defaultSteps = Math.max(8, Math.min(22, Math.round(6 + Math.sqrt(distance) * 0.65)));
+    const n = Math.max(2, Math.floor(o.steps ?? defaultSteps));
+    const totalMs = Math.max(
+      55,
+      Math.min(250, Math.round((42 + Math.log2(distance + 16) * 22) * rand(0.86, 1.16))),
+    );
+    // Cubic Bezier control points with randomized curvature side & subtle asymmetry.
+    const sign = Math.random() < 0.5 ? 1 : -1;
+    const arch = rand(0.1, 0.19) * Math.min(distance, 520);
+    const nx = -dy / distance;
+    const ny = dx / distance;
+    const c1x = sx + dx * rand(0.22, 0.36) + nx * sign * arch * rand(0.85, 1.15);
+    const c1y = sy + dy * rand(0.22, 0.36) + ny * sign * arch * rand(0.85, 1.15);
+    const c2x = sx + dx * rand(0.64, 0.8) + nx * sign * arch * rand(0.55, 0.95);
+    const c2y = sy + dy * rand(0.64, 0.8) + ny * sign * arch * rand(0.55, 0.95);
+    const overshoot =
+      o.steps === undefined && distance > 200 && !(buttons & 1) && Math.random() < 0.35;
+    const overPx = overshoot ? rand(2.5, 5.5) : 0;
+    const endX = tx + (dx / distance) * overPx;
+    const endY = ty + (dy / distance) * overPx;
+    const start = Date.now();
+    for (let i = 1; i <= n; i++) {
+      const u = i / n;
+      const targetTime = start + Math.round(totalMs * u);
+      const remaining = targetTime - Date.now();
+      if (remaining > 0) await delay(remaining);
+      const t = minJerk(u);
+      const mt = 1 - t;
+      const bx =
+        mt * mt * mt * sx + 3 * mt * mt * t * c1x + 3 * mt * t * t * c2x + t * t * t * endX;
+      const by =
+        mt * mt * mt * sy + 3 * mt * mt * t * c1y + 3 * mt * t * t * c2y + t * t * t * endY;
+      const tremor = i === n ? 0 : Math.sin(Math.PI * u) * 0.55;
+      x = i === n && !overshoot ? tx : bx + (tremor ? rand(-tremor, tremor) : 0);
+      y = i === n && !overshoot ? ty : by + (tremor ? rand(-tremor, tremor) : 0);
+      await pointer('mouseMoved', { button: buttons & 1 ? 'left' : 'none' });
+    }
+    if (overshoot) {
+      await delay(randInt(14, 24));
+      x = (x + tx) * 0.5;
+      y = (y + ty) * 0.5;
+      await pointer('mouseMoved', { button: buttons & 1 ? 'left' : 'none' });
+      await delay(randInt(12, 22));
+      x = tx;
+      y = ty;
+      await pointer('mouseMoved', { button: buttons & 1 ? 'left' : 'none' });
+    }
+  }
+  async function button(down: boolean, o: Data = {}) {
+    const button = o.button ?? 'left';
+    buttons = down ? buttons | masks[button] : buttons & ~masks[button];
+    await pointer(down ? 'mousePressed' : 'mouseReleased', {
+      button,
+      clickCount: o.clickCount ?? 1,
+    });
+  }
+  async function click(x: number, y: number, o: Data) {
+    await moveTo(x, y, o);
+    const smooth = o.smooth !== false;
+    if (smooth && o.delay === undefined) await delay(randInt(14, 36));
+    const count = o.clickCount ?? 1;
+    for (let clickCount = 1; clickCount <= count; clickCount++) {
+      const hold = o.delay !== undefined ? o.delay : !smooth ? 0 : randInt(42, 86);
+      await button(true, { ...o, clickCount });
+      if (hold) await delay(hold);
+      await button(false, { ...o, clickCount });
+      if (clickCount < count && smooth) await delay(randInt(55, 105));
+    }
+  }
+  async function wheel(deltaX: number, deltaY: number, o: Data = {}) {
+    const dist = Math.hypot(deltaX, deltaY);
+    if (o.smooth === false || dist <= 60) {
+      await pointer('mouseWheel', { deltaX, deltaY });
+      return;
+    }
+    const steps = Math.max(4, Math.min(9, Math.round(dist / 75) + 3));
+    const weights: number[] = [];
+    let sum = 0;
+    for (let i = 0; i < steps; i++) {
+      const wgt = Math.pow(Math.sin((Math.PI * (i + 0.5)) / steps), 1.25) * rand(0.85, 1.15);
+      weights.push(wgt);
+      sum += wgt;
+    }
+    let sentX = 0;
+    let sentY = 0;
+    for (let i = 0; i < steps; i++) {
+      const last = i === steps - 1;
+      const dx = last ? deltaX - sentX : Math.round((deltaX * weights[i]) / sum);
+      const dy = last ? deltaY - sentY : Math.round((deltaY * weights[i]) / sum);
+      sentX += dx;
+      sentY += dy;
+      if (dx !== 0 || dy !== 0 || last) {
+        await pointer('mouseWheel', { deltaX: dx, deltaY: dy });
+      }
+      if (!last) await delay(randInt(14, 30));
+    }
+  }
+  const mouse = {
+    click: (x: number, y: number, o: Data = {}) => perform(() => click(x, y, o)),
+    move: (x: number, y: number, o?: Data) => perform(() => moveTo(x, y, o)),
+    down: (o?: Data) => perform(() => button(true, o)),
+    up: (o?: Data) => perform(() => button(false, o)),
+    wheel: (deltaX: number, deltaY: number, o?: Data) =>
+      perform(() => wheel(deltaX, deltaY, o)),
+  };
+  async function act(action: string, selector: string, value?: any, o: Data = {}) {
+    const m = await target(w, selector, action, o);
+    try {
+      if (action === 'hover') return await moveTo(m.x, m.y, o);
+      if (action === 'dragAndDrop') {
+        const dest = await target(w, value, action, o);
+        try {
+          await moveTo(m.x, m.y, o);
+          await button(true);
+          try {
+            await moveTo(dest.x, dest.y, { smooth: o.smooth, steps: o.steps ?? 12 });
+          } finally {
+            await button(false);
+          }
+        } finally {
+          await release(w, dest.id);
+        }
+        return;
+      }
+      if (action === 'click' || action === 'dblclick') {
+        if (o.force && (m.obscured || m.pointerNone)) {
+          await call(
+            w,
+            m.id,
+            function (this: HTMLElement, twice: boolean) {
+              this.click();
+              if (twice) {
+                this.click();
+                this.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+              }
+            },
+            action === 'dblclick',
+          );
+        } else await click(m.x, m.y, { ...o, clickCount: action === 'dblclick' ? 2 : 1 });
+        return;
+      }
+      await w.send('DOM.focus', { objectId: m.id });
+      if (action === 'press') await press(value, o);
+      if (action === 'fill')
+        await call(
+          w,
+          m.id,
+          function (this: HTMLInputElement, v: string) {
+            if (this.isContentEditable) this.textContent = v;
+            else this.value = v;
+            this.dispatchEvent(
+              new InputEvent('input', { bubbles: true, data: v, inputType: 'insertText' }),
+            );
+            this.dispatchEvent(new Event('change', { bubbles: true }));
+          },
+          value,
+        );
+      if (action === 'selectOption')
+        await call(
+          w,
+          m.id,
+          function (this: HTMLSelectElement, v: any) {
+            if (!(this instanceof HTMLSelectElement)) throw Error('Expected select');
+            const wanted = Array.isArray(v) ? v : [v];
+            const choices = wanted.map((item) =>
+              [...this.options].find((opt) =>
+                typeof item === 'string'
+                  ? opt.value === item
+                  : item.value === opt.value ||
+                    item.label === opt.label ||
+                    item.index === opt.index,
+              ),
+            );
+            if (choices.includes(undefined) || (!this.multiple && choices.length > 1))
+              throw Error('Invalid option');
+            for (const opt of this.options) opt.selected = choices.includes(opt);
+            this.dispatchEvent(new Event('input', { bubbles: true }));
+            this.dispatchEvent(new Event('change', { bubbles: true }));
+          },
+          value,
+        );
+    } finally {
+      await release(w, m.id);
+    }
+  }
+  return {
+    mouse,
+    keyboard,
+    act: (action: string, selector: string, value?: any, o?: Data) =>
+      perform(() => act(action, selector, value, o)),
+  };
+}
