@@ -14,8 +14,8 @@
 
 <p>
   <img alt="Platform" src="https://img.shields.io/badge/Windows_10%2F11-x64-0D9488?style=flat-square" />
-  <img alt="SDK License" src="https://img.shields.io/badge/SDK_%26_Skill-MIT-4F46E5?style=flat-square" />
-  <img alt="Browser Core" src="https://img.shields.io/badge/Core_Binary-Closed_Source-334155?style=flat-square" />
+  <img alt="License" src="https://img.shields.io/badge/License-MIT-4F46E5?style=flat-square" />
+  <img alt="Agent Ready" src="https://img.shields.io/badge/AI_Agent-Skill_Ready-2563EB?style=flat-square" />
 </p>
 
 </div>
@@ -69,7 +69,6 @@ move-browser nodejs ./demo.mjs
 
 ---
 
-## 开源边界与许可
+## 许可
 
-- 本仓库中的 `move-sdk`、`skills` 与文档采用 **[MIT License](LICENSE)** 开源。
-- Move 浏览器客户端二进制与底层内核由 **InferiorDuck** 闭源免费分发，不包含在本仓库源码中；第三方开源组件许可证（Chromium / Node.js）随安装包附带。
+本仓库中的 SDK、Skill 与文档基于 [MIT License](LICENSE) 开源；客户端安装包通过 [Releases](https://github.com/InferiorDuck/Move/releases) 免费分发，第三方组件声明随安装包附带。
