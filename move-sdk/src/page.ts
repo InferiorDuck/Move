@@ -152,8 +152,20 @@ export function pageFor(info: Data) {
     // Navigating invalidates any recorded @ref map for the previous document.
     wire.refs.clear();
     await network.ensureEnabled();
+    const before = method === 'Page.navigate' ? await cmd('info').catch(() => ({})) : {};
+    const leavingBlank =
+      method === 'Page.navigate' &&
+      before?.url === 'about:blank' &&
+      typeof args?.url === 'string' &&
+      args.url !== 'about:blank';
     const res = await send(method, args, { timeout: o.timeout, signal: o.signal });
     if (res.errorText) throw Error(res.errorText);
+    if (leavingBlank) {
+      await until(async () => {
+        const cur = await cmd('info');
+        return Boolean(cur.url && cur.url !== 'about:blank');
+      }, o);
+    }
     await waitForLoadState(o.waitUntil ?? 'load', o);
     return cmd('info');
   }

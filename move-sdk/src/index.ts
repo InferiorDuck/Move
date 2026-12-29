@@ -122,21 +122,36 @@ function wrap(info: Data, unverified = false): TaskSpace {
     entry.tabs = await cmd('listTabs');
     return entry.tabs as Data[];
   }
-  async function pick(predicate: (p: Data) => boolean, createInitialP1 = false) {
-    let list = await tabs();
-    let found = list.find(predicate);
-    if (!found && createInitialP1 && list.length === 0) {
-      // Lazily create initial p1 when caller immediately calls `space.page('p1').goto(...)`
-      // right after `createTaskSpace(...)`.
-      const created = await cmd('createTab', { url: 'about:blank' });
-      const p = page(created);
-      await until(async () => {
-        const value = await p.info();
-        return Boolean(value.url && !value.loading);
+  async function ensureInitialP1(): Promise<Page> {
+    if (!entry.creatingP1) {
+      entry.creatingP1 = (async () => {
+        const latest = await tabs();
+        const existing = latest.find((t) => t.label === 'p1');
+        if (existing) return page(existing);
+        if (latest.length > 0) throw Error('MOVE_WEB_CONTENTS_UNAVAILABLE');
+        const created = await cmd('createTab', { url: 'about:blank' });
+        const p = page(created);
+        await until(async () => {
+          const value = await p.info();
+          return Boolean(value.url && !value.loading);
+        });
+        await (p as any)._ensureNetwork?.();
+        await tabs();
+        return p;
+      })().finally(() => {
+        entry.creatingP1 = null;
       });
-      void Promise.resolve((p as any)._ensureNetwork?.()).catch(() => {});
-      await tabs();
-      return p;
+    }
+    return entry.creatingP1;
+  }
+  async function pick(predicate: (p: Data) => boolean, createInitialP1 = false) {
+    if (createInitialP1 && entry.creatingP1) {
+      return entry.creatingP1;
+    }
+    const list = await tabs();
+    const found = list.find(predicate);
+    if (!found && createInitialP1 && list.length === 0) {
+      return ensureInitialP1();
     }
     if (!found) throw Error('MOVE_WEB_CONTENTS_UNAVAILABLE');
     return page(found);
@@ -161,19 +176,35 @@ function wrap(info: Data, unverified = false): TaskSpace {
         });
       }
       const dest = typeof url === 'string' ? url : url?.url;
-      const d = await cmd('createTab', { url: dest });
+      const hasRealDest = Boolean(dest && dest !== 'about:blank');
+      if (hasRealDest) {
+        let parsed: URL;
+        try {
+          parsed = new URL(dest!);
+        } catch {
+          throw Object.assign(new Error('MOVE_INVALID_ARGUMENT'), {
+            code: 'MOVE_INVALID_ARGUMENT',
+          });
+        }
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          throw Object.assign(new Error('MOVE_INVALID_ARGUMENT'), {
+            code: 'MOVE_INVALID_ARGUMENT',
+          });
+        }
+      }
+      // Create blank tab first and enable passive network tracking BEFORE navigating
+      // to dest so page initialization requests are never missed by networkidle.
+      const d = await cmd('createTab', { url: 'about:blank' });
       const p = page(d);
       await until(async () => {
         const value = await p.info();
-        return (
-          value.url &&
-          !value.loading &&
-          (!dest || dest === 'about:blank' || value.url !== 'about:blank')
-        );
+        return Boolean(value.url && !value.loading);
       });
-      // Enable passive network tracking as soon as the new page commits so
-      // even an immediate evaluate(() => fetch(...)) is captured by networkidle.
       await (p as any)._ensureNetwork?.();
+      if (hasRealDest) {
+        const navOpts = typeof url === 'object' && url ? url : {};
+        await p.goto(dest!, navOpts);
+      }
       await tabs();
       return p;
     },

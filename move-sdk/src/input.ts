@@ -278,20 +278,48 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
     });
   }
   async function click(tx: number, ty: number, o: Data, verifyId?: string) {
-    await moveTo(tx, ty, o);
-    if (verifyId && !o.force) {
-      await verifyHitAt(w, verifyId, tx, ty);
+    if (o.signal?.aborted) {
+      throw Object.assign(new Error('Pointer click aborted'), { code: 'MOVE_ABORTED' });
     }
+    await moveTo(tx, ty, o);
     const smooth = o.smooth !== false;
     if (smooth && o.delay === undefined) await delay(randInt(14, 36));
     const count = Math.max(1, Math.floor(o.clickCount ?? 1));
     for (let clickCount = 1; clickCount <= count; clickCount++) {
+      if (o.signal?.aborted) {
+        throw Object.assign(new Error('Pointer click aborted'), { code: 'MOVE_ABORTED' });
+      }
+      // Re-verify target connectedness & occlusion before EVERY mousePressed so
+      // 2nd+ clicks in dblclick/clickCount>=2 never hit a replaced or obscuring node.
+      if (verifyId && !o.force) {
+        await verifyHitAt(w, verifyId, tx, ty);
+      }
+      if (o.signal?.aborted) {
+        throw Object.assign(new Error('Pointer click aborted'), { code: 'MOVE_ABORTED' });
+      }
       const hold = o.delay !== undefined ? o.delay : !smooth ? 0 : randInt(42, 86);
       let pressed = false;
       try {
         await button(true, { ...o, clickCount });
         pressed = true;
-        if (hold) await delay(hold);
+        if (hold) {
+          if (o.signal) {
+            await new Promise<void>((resolve) => {
+              if (o.signal.aborted) return resolve();
+              const onAbort = () => {
+                clearTimeout(t);
+                resolve();
+              };
+              const t = setTimeout(() => {
+                o.signal.removeEventListener('abort', onAbort);
+                resolve();
+              }, hold);
+              o.signal.addEventListener('abort', onAbort, { once: true });
+            });
+          } else {
+            await delay(hold);
+          }
+        }
       } finally {
         if (pressed) {
           await button(false, { ...o, clickCount }).catch(() => {
@@ -299,6 +327,9 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
             buttons &= ~masks[btn];
           });
         }
+      }
+      if (o.signal?.aborted) {
+        throw Object.assign(new Error('Pointer click aborted'), { code: 'MOVE_ABORTED' });
       }
       if (clickCount < count && smooth) await delay(randInt(55, 105));
     }
@@ -398,7 +429,11 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
         const fillResult = await call(
           w,
           m.id,
-          function (this: HTMLElement, v: string, shouldClear: boolean) {
+          async function (this: HTMLElement, v: string, shouldClear: boolean) {
+            const flushAsync = async () => {
+              await Promise.resolve();
+              await new Promise((r) => setTimeout(r, 0));
+            };
             const setNativeValue = (el: HTMLInputElement | HTMLTextAreaElement, next: string) => {
               const proto =
                 el instanceof HTMLTextAreaElement
@@ -434,6 +469,7 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
                 new InputEvent('input', { bubbles: true, data: v, inputType: 'insertText' }),
               );
               this.dispatchEvent(new Event('change', { bubbles: true }));
+              await flushAsync();
               return { expected, actual: this.textContent ?? '' };
             }
             const input = this as HTMLInputElement | HTMLTextAreaElement;
@@ -459,6 +495,7 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
               new InputEvent('input', { bubbles: true, data: v, inputType: 'insertText' }),
             );
             input.dispatchEvent(new Event('change', { bubbles: true }));
+            await flushAsync();
             const proto =
               input instanceof HTMLTextAreaElement
                 ? HTMLTextAreaElement.prototype

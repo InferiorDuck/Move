@@ -268,7 +268,11 @@ export async function locate(w: Wire, selector: string) {
   if (spec.error) throw new Error(spec.error);
   let backendNodeId = spec.backendNodeId;
   if (spec.kind === 'ref') {
-    const refNum = Number(String(spec.value ?? selector).replace(/^@/, ''));
+    const parseRefNum = (raw: unknown) => {
+      const m = /^(?:@|ref=)?(\d+)$/.exec(String(raw ?? '').trim());
+      return m ? Number(m[1]) : 0;
+    };
+    const refNum = parseRefNum(selector) || parseRefNum(spec.value);
     if (!backendNodeId) {
       throw Object.assign(new Error(`Stale ref @${refNum}: ref is no longer active`), {
         code: 'MOVE_STALE_REF',
@@ -335,6 +339,7 @@ export async function call(w: Wire, objectId: string, fn: Function, ...args: any
     functionDeclaration: String(fn),
     arguments: args.map((value) => ({ value })),
     returnByValue: true,
+    awaitPromise: true,
     userGesture: true,
   });
   if (exceptionDetails)
