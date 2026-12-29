@@ -233,13 +233,13 @@ export function cdp(
     }
     if (signal) signal.addEventListener('abort', onAbort, { once: true });
     entry.dispatched = true;
-    Promise.resolve(native.sendCDPMessage(target, { id, method, params })).catch((error: Error) => {
-      settleReject(
-        Object.assign(error instanceof Error ? error : new Error(String(error)), {
-          code: 'MOVE_CDP_SEND_FAILED',
-          dispatched: false,
-        }),
-      );
+    Promise.resolve(native.sendCDPMessage(target, { id, method, params })).catch((error: any) => {
+      const err = error instanceof Error ? error : new Error(String(error));
+      if (!('code' in err) || !(err as any).code) {
+        (err as any).code = 'MOVE_CDP_SEND_FAILED';
+      }
+      (err as any).dispatched = false;
+      settleReject(err);
     });
   });
 }

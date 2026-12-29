@@ -302,7 +302,7 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
   }
   async function wheel(deltaX: number, deltaY: number, o: Data = {}) {
     const dist = Math.hypot(deltaX, deltaY);
-    if (o.smooth === false || dist <= 60) {
+    if (o.smooth === false || dist <= 120) {
       await pointer('mouseWheel', { deltaX, deltaY });
       return;
     }
