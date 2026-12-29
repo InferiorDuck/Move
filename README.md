@@ -21,8 +21,9 @@
 
 <p>
   <img alt="Platform" src="https://img.shields.io/badge/Windows_10%2F11-x64-0D9488?style=flat-square" />
+  <img alt="Rebrowser" src="https://img.shields.io/badge/Rebrowser_Bot_Detector-20%2F20_All_Green-16A34A?style=flat-square" />
+  <img alt="Sannysoft" src="https://img.shields.io/badge/Sannysoft-31%2F31_Passed-16A34A?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-MIT-4F46E5?style=flat-square" />
-  <img alt="Agent Ready" src="https://img.shields.io/badge/AI_Agent-Skill_Ready-2563EB?style=flat-square" />
 </p>
 
 <br />
@@ -48,6 +49,42 @@
 - **无缝协同与并发矩阵**：遇登录或验证一键 `handOff()` 交给人工、完事自动接回；支持 [`move-sdk`](move-sdk) 多环境并发调度（`runMatrix`）。
 
 <img src="assets/spaces.png" alt="Move AI 任务空间" width="100%" />
+
+---
+
+## 实测成绩单
+
+> 以下结果均在 **Move v1.0.0（Windows x64）+ `move-browser` AI 实际操控状态**下实机测得。
+
+### 稳 · 防检测与隔离
+
+| 权威测试项 | 实测结果 | 关键指标 |
+| :--- | :---: | :--- |
+| **[Rebrowser Bot Detector](https://bot-detector.rebrowser.net/)** | **20 / 20 全绿（0 红 · 0 黄）** | `runtimeEnableLeak`、`navigatorWebdriver`、`popupBlocking`、`useragent`、`workerConsistency`、`nativeTampering` 全绿 |
+| **[Sannysoft Bot Detector](https://bot.sannysoft.com/)** | **31 / 31 全绿（0 失败）** | `WebDriver`、Chrome 对象、Plugins、WebGL、Fingerprint Scanner 全通过 |
+| **[CreepJS](https://abrahamjuliot.github.io/creepjs/)** | **`0% headless` · `0% stealth`** | 零注入篡改痕迹，WebRTC 仅返回 `.local` mDNS |
+| **[BrowserLeaks WebRTC](https://browserleaks.com/webrtc)** | **0 内网 IP 泄漏** | `Local IP Address` 为空，未暴露真实局域网地址 |
+| **主线程 vs Worker 一致性** | **100% 一致** | UA / Client Hints / 平台 / CPU / 内存 / 语言 / 时区完全同步 |
+
+<details>
+<summary><b>展开查看实机背书截图（Rebrowser 20/20 全绿 · Sannysoft 31/31 全绿）</b></summary>
+
+#### Rebrowser Bot Detector — 20/20 All Green（AI 操控中实测）
+<img src="assets/bench-rebrowser.png" alt="Move Rebrowser Bot Detector 20/20 All Green" width="100%" />
+
+#### Sannysoft Bot Detector — 31/31 Passed
+<img src="assets/bench-sannysoft.png" alt="Move Sannysoft Bot Detector 31/31 Passed" width="100%" />
+
+</details>
+
+### 快 · 启动、多开与 AI 操控延迟
+
+| 基准项 | 实测耗时 |
+| :--- | :---: |
+| 冷启动到 AI IPC 就绪 | **`1,504 ms`** |
+| 创建 AI 任务空间（`createTaskSpace`） | **`2 ms`** |
+| 无障碍树快照（`page.snapshot`，10 次均值） | **`7 ms`**（最快 `1 ms`） |
+| 3 个独立进程并发启停（`runMatrix`, concurrency=3） | **总计 `1,506 ms`**（3/3 成功） |
 
 ---
 

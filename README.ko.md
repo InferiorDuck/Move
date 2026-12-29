@@ -21,8 +21,9 @@
 
 <p>
   <img alt="Platform" src="https://img.shields.io/badge/Windows_10%2F11-x64-0D9488?style=flat-square" />
+  <img alt="Rebrowser" src="https://img.shields.io/badge/Rebrowser_Bot_Detector-20%2F20_All_Green-16A34A?style=flat-square" />
+  <img alt="Sannysoft" src="https://img.shields.io/badge/Sannysoft-31%2F31_Passed-16A34A?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-MIT-4F46E5?style=flat-square" />
-  <img alt="Agent Ready" src="https://img.shields.io/badge/AI_Agent-Skill_Ready-2563EB?style=flat-square" />
 </p>
 
 <br />
@@ -48,6 +49,42 @@
 - **사람-AI 협업 및 병렬 매트릭스**: 로그인이나 인증 시 `handOff()`로 사용자에게 제어권을 넘기고 완료 후 자동 복귀하며, [`move-sdk`](move-sdk)의 `runMatrix`로 다중 환경을 병렬 실행합니다.
 
 <img src="assets/spaces.png" alt="Move AI 작업 공간" width="100%" />
+
+---
+
+## 실측 벤치마크
+
+> 모든 수치는 **Move v1.0.0(Windows x64)** 을 `move-browser` AI 에이전트로 실제 제어하면서 측정한 결과입니다.
+
+### 탐지 우회 및 격리 검증
+
+| 테스트 항목 | 실측 결과 | 핵심 지표 |
+| :--- | :---: | :--- |
+| **[Rebrowser Bot Detector](https://bot-detector.rebrowser.net/)** | **20 / 20 올그린 (빨강 0 · 노랑 0)** | `runtimeEnableLeak`, `navigatorWebdriver`, `popupBlocking`, `useragent`, `workerConsistency`, `nativeTampering` 전부 통과 |
+| **[Sannysoft Bot Detector](https://bot.sannysoft.com/)** | **31 / 31 통과 (실패 0)** | `WebDriver`, Chrome 런타임, Plugins, WebGL, Fingerprint Scanner 전 항목 통과 |
+| **[CreepJS](https://abrahamjuliot.github.io/creepjs/)** | **`0% headless` · `0% stealth`** | JS 후킹 변조 흔적 없음, WebRTC `.local` mDNS 만 반환 |
+| **[BrowserLeaks WebRTC](https://browserleaks.com/webrtc)** | **로컬 IP 누출 0건** | `Local IP Address` 비어 있음, 내부망 주소 비노출 |
+| **메인 스레드 vs Worker** | **100% 일치** | UA / Client Hints / 플랫폼 / CPU / 메모리 / 언어 / 시간대 완전 동기화 |
+
+<details>
+<summary><b>실측 검증 스크린샷 보기 (Rebrowser 20/20 올그린 · Sannysoft 31/31 통과)</b></summary>
+
+#### Rebrowser Bot Detector — 20/20 All Green (실제 AI 제어 상태)
+<img src="assets/bench-rebrowser.png" alt="Move Rebrowser Bot Detector 20/20 All Green" width="100%" />
+
+#### Sannysoft Bot Detector — 31/31 Passed
+<img src="assets/bench-sannysoft.png" alt="Move Sannysoft Bot Detector 31/31 Passed" width="100%" />
+
+</details>
+
+### 속도 및 병렬 성능
+
+| 지표 | 실측 시간 |
+| :--- | :---: |
+| 콜드 스타트 → AI IPC 준비 완료 | **`1,504 ms`** |
+| AI 작업 공간 생성 (`createTaskSpace`) | **`2 ms`** |
+| 접근성 스냅샷 (`page.snapshot`, 10회 평균) | **`7 ms`** (최소 `1 ms`) |
+| 독립 3개 프로세스 병렬 기동·종료 (`runMatrix`, concurrency=3) | **총 `1,506 ms`** (3/3 성공) |
 
 ---
 
