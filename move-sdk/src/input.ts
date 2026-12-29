@@ -1,5 +1,5 @@
 import { Data, delay } from './transport';
-import { Wire, call, target, release } from './targets';
+import { Wire, call, target, release, verifyHitAt } from './targets';
 
 /**
  * Splits a keyboard chord string while preserving literal '+' keys:
@@ -277,8 +277,11 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
       clickCount: o.clickCount ?? 1,
     });
   }
-  async function click(tx: number, ty: number, o: Data) {
+  async function click(tx: number, ty: number, o: Data, verifyId?: string) {
     await moveTo(tx, ty, o);
+    if (verifyId && !o.force) {
+      await verifyHitAt(w, verifyId, tx, ty);
+    }
     const smooth = o.smooth !== false;
     if (smooth && o.delay === undefined) await delay(randInt(14, 36));
     const count = Math.max(1, Math.floor(o.clickCount ?? 1));
@@ -384,7 +387,7 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
           );
         } else {
           const pt = resolvePoint(m, o);
-          await click(pt.x, pt.y, { ...o, clickCount: count });
+          await click(pt.x, pt.y, { ...o, clickCount: count }, m.id);
         }
         return;
       }
@@ -392,7 +395,7 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
       if (action === 'press') await press(value, o);
       if (action === 'fill') {
         const clearFirst = o.clearFirst !== false;
-        await call(
+        const fillResult = await call(
           w,
           m.id,
           function (this: HTMLElement, v: string, shouldClear: boolean) {
@@ -406,9 +409,11 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
               else el.value = next;
             };
             if (this.isContentEditable) {
+              let expected = v;
               if (shouldClear) {
                 this.textContent = v;
               } else {
+                const prev = this.textContent ?? '';
                 const sel = window.getSelection();
                 if (sel && sel.rangeCount > 0 && this.contains(sel.anchorNode)) {
                   const range = sel.getRangeAt(0);
@@ -419,15 +424,17 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
                   range.collapse(true);
                   sel.removeAllRanges();
                   sel.addRange(range);
+                  expected = this.textContent ?? '';
                 } else {
-                  this.textContent = (this.textContent ?? '') + v;
+                  expected = prev + v;
+                  this.textContent = expected;
                 }
               }
               this.dispatchEvent(
                 new InputEvent('input', { bubbles: true, data: v, inputType: 'insertText' }),
               );
               this.dispatchEvent(new Event('change', { bubbles: true }));
-              return this.textContent ?? '';
+              return { expected, actual: this.textContent ?? '' };
             }
             const input = this as HTMLInputElement | HTMLTextAreaElement;
             let nextValue = v;
@@ -452,11 +459,29 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
               new InputEvent('input', { bubbles: true, data: v, inputType: 'insertText' }),
             );
             input.dispatchEvent(new Event('change', { bubbles: true }));
-            return input.value;
+            const proto =
+              input instanceof HTMLTextAreaElement
+                ? HTMLTextAreaElement.prototype
+                : HTMLInputElement.prototype;
+            const getter = Object.getOwnPropertyDescriptor(proto, 'value')?.get;
+            const actual = getter ? getter.call(input) : input.value;
+            return { expected: nextValue, actual };
           },
           value,
           clearFirst,
         );
+        if (o.verify !== false && fillResult && fillResult.actual !== fillResult.expected) {
+          throw Object.assign(
+            new Error(
+              `fill verification failed: expected ${JSON.stringify(fillResult.expected)}, got ${JSON.stringify(fillResult.actual)}`,
+            ),
+            {
+              code: 'MOVE_FILL_VERIFICATION_FAILED',
+              expected: fillResult.expected,
+              actual: fillResult.actual,
+            },
+          );
+        }
       }
       if (action === 'selectOption') {
         await call(

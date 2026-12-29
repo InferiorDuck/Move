@@ -98,24 +98,46 @@ export interface TaskSpace {
   cdp(method: string, params?: Data): Promise<any>;
 }
 
-function wrap(info: Data): TaskSpace {
+function wrap(info: Data, unverified = false): TaskSpace {
   const id = info.id;
   selected = id;
   if (spaces.has(id)) {
     const entry = spaces.get(id)!;
     Object.assign(entry.info, info);
+    if (!unverified) entry.unverified = false;
     if (info.ownership === 'agent') entry.finished = false;
     return entry.api;
   }
-  const entry: Data = { info };
+  const entry: Data = { info, unverified };
   spaces.set(id, entry);
   const cmd = (method: string, params: Data = {}) => command(method, { ...params, spaceId: id });
+  async function ensureVerified() {
+    if (!entry.unverified) return;
+    const status = await cmd('status');
+    Object.assign(info, status);
+    entry.unverified = false;
+  }
   async function tabs() {
+    await ensureVerified();
     entry.tabs = await cmd('listTabs');
     return entry.tabs as Data[];
   }
-  async function pick(predicate: (p: Data) => boolean) {
-    const found = (await tabs()).find(predicate);
+  async function pick(predicate: (p: Data) => boolean, createInitialP1 = false) {
+    let list = await tabs();
+    let found = list.find(predicate);
+    if (!found && createInitialP1 && list.length === 0) {
+      // Lazily create initial p1 when caller immediately calls `space.page('p1').goto(...)`
+      // right after `createTaskSpace(...)`.
+      const created = await cmd('createTab', { url: 'about:blank' });
+      const p = page(created);
+      await until(async () => {
+        const value = await p.info();
+        return Boolean(value.url && !value.loading);
+      });
+      void Promise.resolve((p as any)._ensureNetwork?.()).catch(() => {});
+      await tabs();
+      return p;
+    }
     if (!found) throw Error('MOVE_WEB_CONTENTS_UNAVAILABLE');
     return page(found);
   }
@@ -127,11 +149,12 @@ function wrap(info: Data): TaskSpace {
     get ownership() {
       return info.ownership;
     },
-    page: (label: string) => makePageHandle(pick((p) => p.label === label)),
+    page: (label: string) => makePageHandle(pick((p) => p.label === label, label === 'p1')),
     userPage: () => pick((p) => p.user),
     pages: async () => (await tabs()).map(page),
     tabs,
     async newPage(url?: string | Data) {
+      await ensureVerified();
       if (info.ownership === 'agentDelegatedToUser') {
         throw Object.assign(new Error('MOVE_TASK_SPACE_USER_IN_CONTROL'), {
           code: 'MOVE_TASK_SPACE_USER_IN_CONTROL',
@@ -148,10 +171,14 @@ function wrap(info: Data): TaskSpace {
           (!dest || dest === 'about:blank' || value.url !== 'about:blank')
         );
       });
+      // Enable passive network tracking as soon as the new page commits so
+      // even an immediate evaluate(() => fetch(...)) is captured by networkidle.
+      await (p as any)._ensureNetwork?.();
       await tabs();
       return p;
     },
     async waitForControl(o: Data = {}) {
+      await ensureVerified();
       const changed = waitEvent(
         (e) => e.spaceId === id && e.event === 'control' && e.ownership === 'agent',
         o,
@@ -173,6 +200,7 @@ function wrap(info: Data): TaskSpace {
       }
     },
     async finish({ keep = [] }: { keep?: Array<string | Data> } = {}) {
+      await ensureVerified();
       if (entry.finished) return;
       if (keep.some((p) => typeof p !== 'string' && p.spaceId !== id))
         throw Error('MOVE_INVALID_ARGUMENT');
@@ -219,9 +247,20 @@ export const claimTaskSpace = async (spaceId: number, name?: string) =>
   wrap(await command('claimTaskSpace', { spaceId, name }));
 export const takeOverTaskSpace = async (spaceId = selected) =>
   wrap(await command('takeOverTaskSpace', { spaceId }));
+
 export function useTaskSpace(id: number) {
-  return wrap({ id, ...spaces.get(id)?.info });
+  if (!Number.isInteger(id) || id <= 0) {
+    throw Object.assign(new Error(`Invalid task space id: ${id}`), {
+      code: 'MOVE_INVALID_ARGUMENT',
+    });
+  }
+  const existing = spaces.get(id);
+  if (existing && !existing.unverified) {
+    return wrap({ id, ...existing.info }, false);
+  }
+  return wrap({ id }, true);
 }
+
 export async function taskSpace(spaceIdOrName: number | string = selected) {
   if (typeof spaceIdOrName === 'string') {
     const all: Data[] = await listTaskSpaces();
@@ -312,8 +351,10 @@ if (native?.command) {
         if (!entry.finished) {
           try {
             Object.assign(entry.info, await command('status', { spaceId: id }));
+            entry.unverified = false;
             if (entry.info.ownership === 'agent') await entry.api.tabs();
           } catch {
+            if (entry.unverified) continue;
             /* retain last known status if the space was closed */
           }
         }

@@ -35,12 +35,14 @@ function find(spec: Data) {
   return nodes.at(spec.nth ?? 0) ?? null;
 }
 
-function measure(this: HTMLElement, scroll: boolean) {
+function measure(this: HTMLElement, scroll: boolean, relX: number | null, relY: number | null) {
   if (scroll) this.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
   const r = this.getBoundingClientRect(),
     s = getComputedStyle(this);
-  const x = (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2;
-  const y = (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2;
+  const cx = (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2;
+  const cy = (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2;
+  const x = typeof relX === 'number' ? r.left + relX : cx;
+  const y = typeof relY === 'number' ? r.top + relY : cy;
   const hit = document.elementFromPoint(x, y);
   const el = this as HTMLInputElement;
   return {
@@ -64,10 +66,31 @@ function measure(this: HTMLElement, scroll: boolean) {
       this.matches(
         'textarea,input:not([type=checkbox],[type=radio],[type=file],[type=button],[type=submit],[type=hidden])',
       ),
-    obscured: !this.contains(hit),
+    obscured: !hit || !this.contains(hit),
     pointerNone: s.pointerEvents === 'none',
     moving: this.getAnimations().some((a) => a.playState === 'running'),
   };
+}
+
+export function extractOffset(o: Data = {}): { relX: number | null; relY: number | null } {
+  const pos = o?.position;
+  const relX =
+    typeof pos?.x === 'number'
+      ? pos.x
+      : typeof o?.offsetX === 'number'
+        ? o.offsetX
+        : typeof o?.x === 'number'
+          ? o.x
+          : null;
+  const relY =
+    typeof pos?.y === 'number'
+      ? pos.y
+      : typeof o?.offsetY === 'number'
+        ? o.offsetY
+        : typeof o?.y === 'number'
+          ? o.y
+          : null;
+  return { relX, relY };
 }
 
 export interface SnapshotRefRecord {
@@ -84,7 +107,11 @@ export type Wire = {
   refGeneration: number;
   lastLoaderId: string;
   cmd: (method: string, args?: Data) => Promise<any>;
-  send: (method: string, args?: Data, opts?: { timeout?: number; signal?: AbortSignal }) => Promise<any>;
+  send: (
+    method: string,
+    args?: Data,
+    opts?: { timeout?: number; signal?: AbortSignal },
+  ) => Promise<any>;
 };
 
 export function findFrame(tree: Data, id?: string): Data | undefined {
@@ -95,8 +122,11 @@ export function findFrame(tree: Data, id?: string): Data | undefined {
   }
 }
 
-export async function getMainFrameIdentity(w: Wire): Promise<{ frameId: string; loaderId: string; url: string }> {
-  const { frameTree } = await w.send('Page.getFrameTree');
+export async function getMainFrameIdentity(
+  w: Wire,
+  opts?: { timeout?: number; signal?: AbortSignal },
+): Promise<{ frameId: string; loaderId: string; url: string }> {
+  const { frameTree } = await w.send('Page.getFrameTree', {}, opts);
   return {
     frameId: frameTree?.frame?.id ?? '',
     loaderId: frameTree?.frame?.loaderId ?? '',
@@ -120,7 +150,12 @@ export function recordSnapshotRefs(
     for (const item of refs) {
       const refNum = Number(item?.ref ?? item?.refId ?? item?.id);
       const backendNodeId = Number(item?.backendNodeId ?? item?.backend_node_id ?? item?.backend);
-      if (Number.isInteger(refNum) && refNum > 0 && Number.isInteger(backendNodeId) && backendNodeId > 0) {
+      if (
+        Number.isInteger(refNum) &&
+        refNum > 0 &&
+        Number.isInteger(backendNodeId) &&
+        backendNodeId > 0
+      ) {
         w.refs.set(refNum, {
           ref: refNum,
           backendNodeId,
@@ -134,7 +169,12 @@ export function recordSnapshotRefs(
     for (const [key, item] of Object.entries<any>(refs)) {
       const refNum = Number(key.replace(/^@/, ''));
       const backendNodeId = Number(item?.backendNodeId ?? item?.backend_node_id ?? item?.backend);
-      if (Number.isInteger(refNum) && refNum > 0 && Number.isInteger(backendNodeId) && backendNodeId > 0) {
+      if (
+        Number.isInteger(refNum) &&
+        refNum > 0 &&
+        Number.isInteger(backendNodeId) &&
+        backendNodeId > 0
+      ) {
         w.refs.set(refNum, {
           ref: refNum,
           backendNodeId,
@@ -147,31 +187,74 @@ export function recordSnapshotRefs(
   }
 }
 
-async function createWorld(w: Wire, frameId: string): Promise<number> {
-  const { executionContextId } = await w.send('Page.createIsolatedWorld', {
-    frameId,
-    worldName: 'MoveUtility',
-    grantUniveralAccess: false,
-  });
+async function createWorld(
+  w: Wire,
+  frameId: string,
+  opts?: { timeout?: number; signal?: AbortSignal },
+): Promise<number> {
+  const { executionContextId } = await w.send(
+    'Page.createIsolatedWorld',
+    {
+      frameId,
+      worldName: 'MoveUtility',
+      grantUniveralAccess: false,
+    },
+    opts,
+  );
   if (!Number.isInteger(executionContextId) || executionContextId <= 0)
     throw new Error('Missing MoveUtility execution context');
   return executionContextId;
 }
 
 // Each wire belongs to one target. A renderer swap can reuse numeric context IDs.
-export async function evaluateIsolated(w: Wire, params: Data, frameId?: string) {
+export async function evaluateIsolated(
+  w: Wire,
+  params: Data,
+  frameId?: string,
+  opts?: { timeout?: number; signal?: AbortSignal },
+) {
+  if (opts?.signal?.aborted) {
+    throw Object.assign(new Error('Isolated evaluation aborted before dispatch'), {
+      code: 'MOVE_CDP_ABORTED',
+      dispatched: false,
+    });
+  }
+  const deadline =
+    typeof opts?.timeout === 'number' && opts.timeout > 0 && Number.isFinite(opts.timeout)
+      ? Date.now() + opts.timeout
+      : 0;
+  const remainingOpts = () => {
+    if (opts?.signal?.aborted) {
+      throw Object.assign(new Error('Isolated evaluation aborted'), {
+        code: 'MOVE_CDP_ABORTED',
+        dispatched: false,
+      });
+    }
+    if (!deadline) return opts;
+    const left = deadline - Date.now();
+    if (left <= 0) {
+      throw Object.assign(new Error(`Isolated evaluation timed out after ${opts?.timeout}ms`), {
+        code: 'MOVE_CDP_TIMEOUT',
+        dispatched: false,
+      });
+    }
+    return { timeout: left, signal: opts?.signal };
+  };
+
   for (let attempt = 0; ; attempt++) {
-    const { frameTree } = await w.send('Page.getFrameTree');
+    const callOpts = remainingOpts();
+    const { frameTree } = await w.send('Page.getFrameTree', {}, callOpts);
     const frame = findFrame(frameTree, frameId);
     if (!frame) throw new Error('Unknown frame: ' + frameId);
     const { id, loaderId } = frame;
     let world = w.worlds.get(id);
     if (!world || world.loaderId !== loaderId) {
-      world = { loaderId, context: createWorld(w, id) };
+      world = { loaderId, context: createWorld(w, id, remainingOpts()) };
       w.worlds.set(id, world);
     }
     try {
-      return await w.send('Runtime.evaluate', { ...params, contextId: await world.context });
+      const ctxId = await world.context;
+      return await w.send('Runtime.evaluate', { ...params, contextId: ctxId }, remainingOpts());
     } catch (error) {
       if (w.worlds.get(id) === world) w.worlds.delete(id);
       if (attempt || !/Cannot find context|Execution context was destroyed/i.test(String(error)))
@@ -186,6 +269,12 @@ export async function locate(w: Wire, selector: string) {
   let backendNodeId = spec.backendNodeId;
   if (spec.kind === 'ref') {
     const refNum = Number(String(spec.value ?? selector).replace(/^@/, ''));
+    if (!backendNodeId) {
+      throw Object.assign(new Error(`Stale ref @${refNum}: ref is no longer active`), {
+        code: 'MOVE_STALE_REF',
+        ref: refNum,
+      });
+    }
     const recorded = w.refs.get(refNum);
     if (recorded) {
       const current = await getMainFrameIdentity(w);
@@ -195,9 +284,7 @@ export async function locate(w: Wire, selector: string) {
           { code: 'MOVE_STALE_REF', ref: refNum },
         );
       }
-      // If the browser's snapshot map replaced @N with a different backendNodeId,
-      // reject rather than clicking the wrong element.
-      if (backendNodeId && backendNodeId !== recorded.backendNodeId) {
+      if (backendNodeId !== recorded.backendNodeId) {
         throw Object.assign(
           new Error(
             `Stale ref @${refNum}: node changed (${recorded.backendNodeId} -> ${backendNodeId})`,
@@ -205,7 +292,6 @@ export async function locate(w: Wire, selector: string) {
           { code: 'MOVE_STALE_REF', ref: refNum },
         );
       }
-      backendNodeId = recorded.backendNodeId;
     }
   }
   if (spec.kind === 'role') {
@@ -259,11 +345,32 @@ export async function call(w: Wire, objectId: string, fn: Function, ...args: any
 export const release = (w: Wire, objectId: string) =>
   w.send('Runtime.releaseObject', { objectId }).catch(() => {});
 
+export async function verifyHitAt(w: Wire, objectId: string, x: number, y: number): Promise<void> {
+  const res = await call(
+    w,
+    objectId,
+    function (this: HTMLElement, px: number, py: number) {
+      if (!this.isConnected) return { ok: false, reason: 'disconnected' };
+      const hit = document.elementFromPoint(px, py);
+      if (!hit || !this.contains(hit)) return { ok: false, reason: 'obscured' };
+      return { ok: true };
+    },
+    x,
+    y,
+  );
+  if (!res?.ok) {
+    const code = res?.reason === 'obscured' ? 'MOVE_ELEMENT_OBSCURED' : 'MOVE_STALE_ELEMENT';
+    throw Object.assign(new Error(`Target check failed at (${x}, ${y}): ${res?.reason}`), {
+      code,
+    });
+  }
+}
+
 export async function state(w: Wire, selector: string) {
   const id = await locate(w, selector);
   if (!id) return 'detached';
   try {
-    const m = await call(w, id, measure, false);
+    const m = await call(w, id, measure, false, null, null);
     return m.visible && m.width && m.height ? 'visible' : 'hidden';
   } finally {
     await release(w, id);
@@ -272,12 +379,13 @@ export async function state(w: Wire, selector: string) {
 
 export async function target(w: Wire, selector: string, action: string, opts: Data = {}) {
   const start = Date.now();
+  const { relX, relY } = extractOffset(opts);
   for (let attempt = 0; ; attempt++) {
     if (opts.signal?.aborted) {
       throw Object.assign(new Error('Target action aborted'), { code: 'MOVE_ABORTED' });
     }
     const id = await locate(w, selector);
-    const m = id ? await call(w, id, measure, true) : { connected: false };
+    const m = id ? await call(w, id, measure, true, relX, relY) : { connected: false };
     const check = await w.cmd('check', {
       ...m,
       action,

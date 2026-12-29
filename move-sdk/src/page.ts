@@ -26,6 +26,7 @@ import {
 import { UrlMatcher, createNetworkTracker, matchesUrl } from './waits';
 
 let screenshotSeq = 0;
+let fetchSeq = 0;
 
 export function pageFor(info: Data) {
   const { targetId: target, spaceId, label, openedBy } = info;
@@ -100,6 +101,18 @@ export function pageFor(info: Data) {
       userGesture?: boolean;
     },
   ) {
+    if (opts?.signal?.aborted) {
+      throw Object.assign(new Error('evaluate aborted before dispatch'), {
+        code: 'MOVE_CDP_ABORTED',
+        dispatched: false,
+      });
+    }
+    // Ensure passive network tracking is active BEFORE user evaluate() so
+    // evaluate(() => fetch(...)) followed by waitForLoadState('networkidle')
+    // never misses requests initiated by evaluate().
+    if (opts?.userGesture !== false) {
+      await network.ensureEnabled();
+    }
     const expression = typeof fn === 'string' ? fn : '(' + fn + ')(' + JSON.stringify(arg) + ')';
     const params = {
       expression,
@@ -107,13 +120,11 @@ export function pageFor(info: Data) {
       awaitPromise: true,
       userGesture: opts?.userGesture ?? true,
     };
+    const callOpts = { timeout: opts?.timeout, signal: opts?.signal };
     const { result, exceptionDetails } =
       opts?.isolated === true
-        ? await evaluateIsolated(wire, params, opts.frameId)
-        : await send('Runtime.evaluate', params, {
-            timeout: opts?.timeout,
-            signal: opts?.signal,
-          });
+        ? await evaluateIsolated(wire, params, opts.frameId, callOpts)
+        : await send('Runtime.evaluate', params, callOpts);
     if (exceptionDetails)
       throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
     return result.value;
@@ -203,8 +214,18 @@ export function pageFor(info: Data) {
       cancel: () => detail('cancel'),
       delete: async () => {
         if (tempDeleted) return;
+        const d = await done();
+        if (d.failure) throw Error(d.failure);
+        // Only delete files explicitly owned by this task's isolated MoveDownloads
+        // temporary folder; never touch files in the user's normal Downloads folder.
+        if (d.isTaskTemp !== true) {
+          throw Object.assign(
+            new Error(`Refusing to delete non-task download file: ${d.path}`),
+            { code: 'MOVE_DOWNLOAD_NOT_TASK_TEMP' },
+          );
+        }
         const p = await pathMod();
-        const tempPath = p.resolve(await path());
+        const tempPath = p.resolve(d.path);
         if (savedDestinations.has(tempPath)) return;
         await (await fs()).rm(tempPath, { force: true });
         tempDeleted = true;
@@ -224,6 +245,30 @@ export function pageFor(info: Data) {
     const parsed = p.parse(filePath);
     const suffix = `-${spaceId}-${Date.now()}-${++screenshotSeq}`;
     return p.join(parsed.dir, parsed.name + suffix + parsed.ext);
+  }
+
+  async function resolveSubtreeOpts(opts?: Data): Promise<Data | undefined> {
+    if (!opts || typeof opts !== 'object') return opts;
+    const rawRoot = opts.root ?? opts.selector;
+    if (
+      (opts.scope === 'subtree' || rawRoot !== undefined) &&
+      typeof rawRoot === 'string' &&
+      !/^(@|ref=)?\d+$/.test(rawRoot.trim())
+    ) {
+      const objectId = await locate(wire, rawRoot);
+      if (!objectId) {
+        return { ...opts, scope: 'subtree', root: { backendNodeId: -1 } };
+      }
+      try {
+        const { node } = await send('DOM.describeNode', { objectId });
+        const next: Data = { ...opts, scope: 'subtree', root: { backendNodeId: node.backendNodeId } };
+        delete next.selector;
+        return next;
+      } finally {
+        void release(wire, objectId);
+      }
+    }
+    return opts;
   }
 
   const page = {
@@ -257,8 +302,11 @@ export function pageFor(info: Data) {
         loaderId: '',
         url: '',
       }));
-      const snap = await native.snapshot(target, opts);
-      const isSubtree = Boolean(opts && (opts.selector || opts.root || opts.subtree));
+      const normalized = await resolveSubtreeOpts(opts);
+      const snap = await native.snapshot(target, normalized);
+      const isSubtree = Boolean(
+        normalized && (normalized.scope === 'subtree' || normalized.root || normalized.subtree),
+      );
       recordSnapshotRefs(wire, snap, identity, isSubtree);
       return snap;
     },
@@ -361,11 +409,23 @@ export function pageFor(info: Data) {
     close: () => cmd('close'),
     acceptDialog: async (promptText?: string) => {
       pendingDialog = null;
-      return cmd('answer', { accept: true, promptText });
+      try {
+        await cmd('answer', { accept: true, promptText });
+        return true;
+      } catch (err: any) {
+        if (/MOVE_OPERATION_FAILED/.test(String(err?.message || err))) return false;
+        throw err;
+      }
     },
     dismissDialog: async () => {
       pendingDialog = null;
-      return cmd('answer', { accept: false });
+      try {
+        await cmd('answer', { accept: false });
+        return true;
+      } catch (err: any) {
+        if (/MOVE_OPERATION_FAILED/.test(String(err?.message || err))) return false;
+        throw err;
+      }
     },
     mouse,
     keyboard,
@@ -380,38 +440,80 @@ export function pageFor(info: Data) {
       }
       const timeoutMs =
         typeof timeout === 'number' && timeout > 0 && Number.isFinite(timeout) ? timeout : 0;
-      const response = await evaluate(
-        async ({ url, init, timeoutMs }: Data) => {
-          const controller = new AbortController();
-          let timer: any = null;
-          if (timeoutMs > 0) {
-            timer = setTimeout(() => controller.abort(), timeoutMs);
-          }
-          try {
-            const r = await window.fetch(url, { ...init, signal: controller.signal });
-            const bytes = new Uint8Array(await r.arrayBuffer());
-            let binary = '';
-            for (let i = 0; i < bytes.length; i += 16384)
-              binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
-            return {
-              url: r.url,
-              status: r.status,
-              ok: r.ok,
-              headers: Object.fromEntries(r.headers),
-              data: btoa(binary),
-            };
-          } catch (err: any) {
-            if (err?.name === 'AbortError') {
-              throw new Error(`MOVE_FETCH_TIMEOUT: request aborted after ${timeoutMs}ms`);
+      const fetchKey = '__moveFetch_' + ++fetchSeq;
+      const cdpAbort = new AbortController();
+      let fallbackTimer: any = null;
+      const onExternalAbort = () => {
+        // Propagate external AbortSignal straight into the webpage's AbortController
+        // so the underlying browser HTTP request is truly cancelled at the network layer.
+        // Also set a tombstone flag in case abort fires before the in-page IIFE starts.
+        void send(
+          'Runtime.evaluate',
+          {
+            expression: `(function(){var k=${JSON.stringify(fetchKey)};window[k+'_aborted']=true;var c=window[k];if(c)c.abort();})()`,
+            returnByValue: true,
+            userGesture: false,
+          },
+          { timeout: 3000 },
+        ).catch(() => {});
+        fallbackTimer = setTimeout(() => cdpAbort.abort(), 1500);
+      };
+      if (signal) signal.addEventListener('abort', onExternalAbort, { once: true });
+      let response: Data;
+      try {
+        response = await evaluate(
+          async ({ url, init, timeoutMs, fetchKey }: Data) => {
+            const controller = new AbortController();
+            (window as any)[fetchKey] = controller;
+            if ((window as any)[fetchKey + '_aborted']) {
+              controller.abort();
             }
-            throw err;
-          } finally {
-            if (timer !== null) clearTimeout(timer);
-          }
-        },
-        { url, init, timeoutMs },
-        { timeout: timeoutMs > 0 ? timeoutMs + 5000 : undefined, signal },
-      );
+            let timedOut = false;
+            let timer: any = null;
+            if (timeoutMs > 0) {
+              timer = setTimeout(() => {
+                timedOut = true;
+                controller.abort();
+              }, timeoutMs);
+            }
+            try {
+              const r = await window.fetch(url, { ...init, signal: controller.signal });
+              const bytes = new Uint8Array(await r.arrayBuffer());
+              let binary = '';
+              for (let i = 0; i < bytes.length; i += 16384)
+                binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
+              return {
+                url: r.url,
+                status: r.status,
+                ok: r.ok,
+                headers: Object.fromEntries(r.headers),
+                data: btoa(binary),
+              };
+            } catch (err: any) {
+              if (err?.name === 'AbortError') {
+                throw new Error(
+                  timedOut
+                    ? `MOVE_FETCH_TIMEOUT: request aborted after ${timeoutMs}ms`
+                    : 'MOVE_FETCH_ABORTED: request aborted by signal',
+                );
+              }
+              throw err;
+            } finally {
+              if (timer !== null) clearTimeout(timer);
+              delete (window as any)[fetchKey];
+              delete (window as any)[fetchKey + '_aborted'];
+            }
+          },
+          { url, init, timeoutMs, fetchKey },
+          {
+            timeout: timeoutMs > 0 ? timeoutMs + 5000 : undefined,
+            signal: cdpAbort.signal,
+          },
+        );
+      } finally {
+        if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+        signal?.removeEventListener('abort', onExternalAbort);
+      }
       let savedPath: string | undefined;
       if (saveAs) {
         savedPath = saveAs;
@@ -441,5 +543,9 @@ export function pageFor(info: Data) {
       return delta;
     },
   };
+  Object.defineProperty(page, '_ensureNetwork', {
+    value: () => network.ensureEnabled(),
+    enumerable: false,
+  });
   return page;
 }
