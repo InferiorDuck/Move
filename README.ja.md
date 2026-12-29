@@ -60,7 +60,7 @@
 
 ### 耐検知 · 主要 7 サイト同条件比較
 
-主要 7 つのボット・指紋検知サイトでオープンソース最上位基準（Camoufox）と並び、標準 Playwright を大きく上回る耐検知性能に加え、マルチプロセス分離と AI タスク空間を標準内蔵しています。
+Move は**独立フィンガープリント保護を実際に有効化**（3 環境で 3/3 異なる Canvas ハッシュを実証）したまま AI 実操作でテストしても、BrowserScan `100%`・PixelScan `No masking` を通過。カーネルレベルの分離が検知をすり抜けていることを実証しつつ、マルチプロセス分離と AI タスク空間を標準内蔵しています。
 
 <img src="assets/bench-chart-stealth-en.png" alt="Move Stealth Benchmark across 7 Anti-Detect Sites" width="100%" />
 

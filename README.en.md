@@ -60,7 +60,7 @@
 
 ### Stealth · 7 Authoritative Anti-Detect Sites
 
-Move matches top open-source anti-detect benchmarks (Camoufox) across 7 major detection sites and decisively outperforms standard Playwright automation, while adding native multi-process isolation and built-in AI Task Spaces.
+With **per-environment fingerprint isolation actively enabled** (verified 3/3 unique Canvas hashes across 3 profiles) under live AI control, Move still passes BrowserScan at `100%` (no tampering flagged) and PixelScan with `No masking detected` — proving kernel-level isolation bypasses modern anti-fraud checks while adding native multi-process isolation and AI Task Spaces.
 
 <img src="assets/bench-chart-stealth-en.png" alt="Move Stealth Benchmark across 7 Anti-Detect Sites" width="100%" />
 

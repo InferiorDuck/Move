@@ -60,7 +60,7 @@
 
 ### 탐지 우회 · 7대 주요 사이트 동일 환경 비교
 
-7개 주요 봇/지문 탐지 사이트에서 오픈소스 최상위 기준(Camoufox)과 동급의 성능을 기록하고 표준 Playwright를 압도하며, 멀티 프로세스 격리와 AI 작업 공간까지 기본 내장했습니다.
+Move는 **환경별 지문 격리를 실제로 켠 상태**(3개 환경에서 3/3 서로 다른 Canvas 해시 검증)와 AI 실제 제어 환경에서도 BrowserScan `100%` 및 PixelScan `No masking`을 통과했습니다. 커널 수준 격리가 탐지를 우회함을 입증하는 동시에 멀티 프로세스 격리와 AI 작업 공간을 기본 내장했습니다.
 
 <img src="assets/bench-chart-stealth-en.png" alt="Move Stealth Benchmark across 7 Anti-Detect Sites" width="100%" />
 

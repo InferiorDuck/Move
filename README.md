@@ -60,7 +60,7 @@
 
 ### 稳 · 7 大国际权威防检测站实测对比
 
-一图看懂：同样打开 7 个主流风控/反爬检测网站，Move 与开源防检测标杆（Camoufox）处于同一顶级梯队，全面碾压传统自动化工具（Playwright），同时原生自带多账号进程隔离和 AI 任务空间。
+一图看懂：Move 在**实际开启独立指纹隔离**（3 环境实测 3/3 不同 Canvas 哈希）且 **AI 真实操控**的状态下，BrowserScan 仍判 `100%` 未检出篡改、PixelScan 仍判 `No masking` 未检出伪装——证明内核级隔离成功绕过主流风控识别，整体与开源防检测标杆（Camoufox）同处第一梯队，同时自带多账号进程隔离与 AI 任务空间。
 
 <img src="assets/bench-chart-stealth-zh.png" alt="Move 稳·7大权威防检测站同机实测对比" width="100%" />
 
