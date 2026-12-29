@@ -34,6 +34,7 @@ function find(spec: Data) {
   }
   return nodes.at(spec.nth ?? 0) ?? null;
 }
+
 function measure(this: HTMLElement, scroll: boolean) {
   if (scroll) this.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
   const r = this.getBoundingClientRect(),
@@ -47,6 +48,10 @@ function measure(this: HTMLElement, scroll: boolean) {
     visible:
       this.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
       s.visibility === 'visible',
+    left: r.left,
+    top: r.top,
+    right: r.right,
+    bottom: r.bottom,
     width: Math.ceil(r.width),
     height: Math.ceil(r.height),
     x,
@@ -64,16 +69,81 @@ function measure(this: HTMLElement, scroll: boolean) {
     moving: this.getAnimations().some((a) => a.playState === 'running'),
   };
 }
+
+export interface SnapshotRefRecord {
+  ref: number;
+  backendNodeId: number;
+  loaderId: string;
+  frameId: string;
+  generation: number;
+}
+
 export type Wire = {
   worlds: Map<string, { loaderId: string; context: Promise<number> }>;
+  refs: Map<number, SnapshotRefRecord>;
+  refGeneration: number;
+  lastLoaderId: string;
   cmd: (method: string, args?: Data) => Promise<any>;
-  send: (method: string, args?: Data) => Promise<any>;
+  send: (method: string, args?: Data, opts?: { timeout?: number; signal?: AbortSignal }) => Promise<any>;
 };
-function findFrame(tree: Data, id?: string): Data | undefined {
+
+export function findFrame(tree: Data, id?: string): Data | undefined {
   if (id === undefined || tree.frame.id === id) return tree.frame;
   for (const child of tree.childFrames ?? []) {
     const frame = findFrame(child, id);
     if (frame) return frame;
+  }
+}
+
+export async function getMainFrameIdentity(w: Wire): Promise<{ frameId: string; loaderId: string; url: string }> {
+  const { frameTree } = await w.send('Page.getFrameTree');
+  return {
+    frameId: frameTree?.frame?.id ?? '',
+    loaderId: frameTree?.frame?.loaderId ?? '',
+    url: frameTree?.frame?.url ?? '',
+  };
+}
+
+export function recordSnapshotRefs(
+  w: Wire,
+  snapshot: any,
+  identity: { frameId: string; loaderId: string },
+  merge = false,
+) {
+  w.refGeneration++;
+  w.lastLoaderId = identity.loaderId;
+  if (!merge) {
+    w.refs.clear();
+  }
+  const refs = snapshot?.refs;
+  if (Array.isArray(refs)) {
+    for (const item of refs) {
+      const refNum = Number(item?.ref ?? item?.refId ?? item?.id);
+      const backendNodeId = Number(item?.backendNodeId ?? item?.backend_node_id ?? item?.backend);
+      if (Number.isInteger(refNum) && refNum > 0 && Number.isInteger(backendNodeId) && backendNodeId > 0) {
+        w.refs.set(refNum, {
+          ref: refNum,
+          backendNodeId,
+          loaderId: identity.loaderId,
+          frameId: identity.frameId,
+          generation: w.refGeneration,
+        });
+      }
+    }
+  } else if (refs && typeof refs === 'object') {
+    for (const [key, item] of Object.entries<any>(refs)) {
+      const refNum = Number(key.replace(/^@/, ''));
+      const backendNodeId = Number(item?.backendNodeId ?? item?.backend_node_id ?? item?.backend);
+      if (Number.isInteger(refNum) && refNum > 0 && Number.isInteger(backendNodeId) && backendNodeId > 0) {
+        w.refs.set(refNum, {
+          ref: refNum,
+          backendNodeId,
+          loaderId: identity.loaderId,
+          frameId: identity.frameId,
+          generation: w.refGeneration,
+        });
+      }
+    }
   }
 }
 
@@ -109,10 +179,35 @@ export async function evaluateIsolated(w: Wire, params: Data, frameId?: string) 
     }
   }
 }
+
 export async function locate(w: Wire, selector: string) {
   const spec = await w.cmd('resolve', { selector });
   if (spec.error) throw new Error(spec.error);
   let backendNodeId = spec.backendNodeId;
+  if (spec.kind === 'ref') {
+    const refNum = Number(String(spec.value ?? selector).replace(/^@/, ''));
+    const recorded = w.refs.get(refNum);
+    if (recorded) {
+      const current = await getMainFrameIdentity(w);
+      if (recorded.loaderId && current.loaderId && recorded.loaderId !== current.loaderId) {
+        throw Object.assign(
+          new Error(`Stale ref @${refNum}: document navigated or reloaded since snapshot`),
+          { code: 'MOVE_STALE_REF', ref: refNum },
+        );
+      }
+      // If the browser's snapshot map replaced @N with a different backendNodeId,
+      // reject rather than clicking the wrong element.
+      if (backendNodeId && backendNodeId !== recorded.backendNodeId) {
+        throw Object.assign(
+          new Error(
+            `Stale ref @${refNum}: node changed (${recorded.backendNodeId} -> ${backendNodeId})`,
+          ),
+          { code: 'MOVE_STALE_REF', ref: refNum },
+        );
+      }
+      backendNodeId = recorded.backendNodeId;
+    }
+  }
   if (spec.kind === 'role') {
     const { nodes } = await w.send('Accessibility.getFullAXTree');
     const matches = nodes.filter((node: Data) => {
@@ -127,7 +222,18 @@ export async function locate(w: Wire, selector: string) {
   }
   if (spec.kind === 'role' || spec.kind === 'ref') {
     if (!backendNodeId) return;
-    return (await w.send('DOM.resolveNode', { backendNodeId })).object.objectId;
+    try {
+      const resolved = await w.send('DOM.resolveNode', { backendNodeId });
+      return resolved?.object?.objectId;
+    } catch (err) {
+      if (spec.kind === 'ref') {
+        throw Object.assign(new Error(`Stale ref ${selector}: node is no longer attached`), {
+          code: 'MOVE_STALE_REF',
+          cause: err,
+        });
+      }
+      return;
+    }
   }
   const { result, exceptionDetails } = await evaluateIsolated(w, {
     expression: '(' + find + ')(' + JSON.stringify(spec) + ')',
@@ -136,6 +242,7 @@ export async function locate(w: Wire, selector: string) {
     throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
   return result.objectId;
 }
+
 export async function call(w: Wire, objectId: string, fn: Function, ...args: any[]) {
   const { result, exceptionDetails } = await w.send('Runtime.callFunctionOn', {
     objectId,
@@ -148,8 +255,10 @@ export async function call(w: Wire, objectId: string, fn: Function, ...args: any
     throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
   return result.value;
 }
+
 export const release = (w: Wire, objectId: string) =>
   w.send('Runtime.releaseObject', { objectId }).catch(() => {});
+
 export async function state(w: Wire, selector: string) {
   const id = await locate(w, selector);
   if (!id) return 'detached';
@@ -160,9 +269,13 @@ export async function state(w: Wire, selector: string) {
     await release(w, id);
   }
 }
+
 export async function target(w: Wire, selector: string, action: string, opts: Data = {}) {
   const start = Date.now();
   for (let attempt = 0; ; attempt++) {
+    if (opts.signal?.aborted) {
+      throw Object.assign(new Error('Target action aborted'), { code: 'MOVE_ABORTED' });
+    }
     const id = await locate(w, selector);
     const m = id ? await call(w, id, measure, true) : { connected: false };
     const check = await w.cmd('check', {

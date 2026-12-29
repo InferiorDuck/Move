@@ -1,6 +1,65 @@
 import { Data, delay } from './transport';
 import { Wire, call, target, release } from './targets';
 
+/**
+ * Splits a keyboard chord string while preserving literal '+' keys:
+ *   '+'                -> ['+']
+ *   'Control++'        -> ['Control', '+']
+ *   'Control+Shift++'  -> ['Control', 'Shift', '+']
+ *   'Control+a'        -> ['Control', 'a']
+ */
+export function splitChord(chord: string): string[] {
+  if (!chord) return [];
+  if (chord === '+') return ['+'];
+  const parts: string[] = [];
+  let token = '';
+  for (let i = 0; i < chord.length; i++) {
+    const ch = chord[i];
+    if (ch === '+') {
+      if (token.length > 0) {
+        parts.push(token);
+        token = '';
+      } else {
+        // Consecutive '+' (e.g. "Control++"): the second '+' is the key itself.
+        parts.push('+');
+      }
+    } else {
+      token += ch;
+    }
+  }
+  if (token.length > 0) parts.push(token);
+  return parts;
+}
+
+function resolvePoint(m: Data, o: Data): { x: number; y: number } {
+  const pos = o?.position;
+  const relX =
+    typeof pos?.x === 'number'
+      ? pos.x
+      : typeof o?.offsetX === 'number'
+        ? o.offsetX
+        : typeof o?.x === 'number'
+          ? o.x
+          : undefined;
+  const relY =
+    typeof pos?.y === 'number'
+      ? pos.y
+      : typeof o?.offsetY === 'number'
+        ? o.offsetY
+        : typeof o?.y === 'number'
+          ? o.y
+          : undefined;
+  if (relX !== undefined || relY !== undefined) {
+    const baseX = typeof m.left === 'number' ? m.left : m.x - (m.width ?? 0) / 2;
+    const baseY = typeof m.top === 'number' ? m.top : m.y - (m.height ?? 0) / 2;
+    return {
+      x: relX !== undefined ? baseX + relX : m.x,
+      y: relY !== undefined ? baseY + relY : m.y,
+    };
+  }
+  return { x: m.x, y: m.y };
+}
+
 export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Data>) {
   let x = 0,
     y = 0,
@@ -28,6 +87,9 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
     Control: 17,
     Alt: 18,
     Meta: 91,
+    '+': 187,
+    '=': 187,
+    '-': 189,
   };
   const mods: Data = { Shift: 8, Control: 2, Alt: 1, Meta: 4 };
   async function key(k: string, down: boolean) {
@@ -37,9 +99,13 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
       ? 'Key' + k.toUpperCase()
       : /^\d$/.test(k)
         ? 'Digit' + k
-        : mods[k]
-          ? k + 'Left'
-          : k;
+        : k === '+' || k === '='
+          ? 'Equal'
+          : k === '-'
+            ? 'Minus'
+            : mods[k]
+              ? k + 'Left'
+              : k;
     const name = k === 'Space' ? ' ' : letter && modifiers & 8 ? k.toUpperCase() : k;
     const text = name.length === 1 ? name : k === 'Enter' ? '\r' : '';
     return w.send('Input.dispatchKeyEvent', {
@@ -52,7 +118,7 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
     });
   }
   async function press(chord: string, o: Data = {}) {
-    const parts = chord === '+' ? ['+'] : chord.split('+');
+    const parts = splitChord(chord);
     const held: string[] = [];
     try {
       for (const k of parts) {
@@ -61,7 +127,11 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
       }
       if (o.delay) await delay(o.delay);
     } finally {
-      for (const k of held) await key(k, false);
+      for (const k of held) {
+        await key(k, false).catch(() => {
+          if (mods[k]) modifiers &= ~mods[k];
+        });
+      }
     }
   }
   const insert = (text: string) => w.send('Input.insertText', { text });
@@ -102,14 +172,16 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
         }
       }),
     insertText: (text: string) => perform(() => insert(text)),
-    paste: (text: string) =>
+    paste: (text: string, o: Data = {}) =>
       perform(async () => {
+        const html = typeof o?.html === 'string' ? o.html : '';
         const accepted = await w.send('Runtime.evaluate', {
           expression:
             '(' +
-            function (value: string) {
+            function (value: string, htmlValue: string) {
               const data = new DataTransfer();
               data.setData('text/plain', value);
+              if (htmlValue) data.setData('text/html', htmlValue);
               return document.activeElement?.dispatchEvent(
                 new ClipboardEvent('paste', {
                   clipboardData: data,
@@ -120,6 +192,8 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
             } +
             ')(' +
             JSON.stringify(text) +
+            ',' +
+            JSON.stringify(html) +
             ')',
           returnByValue: true,
         });
@@ -166,6 +240,9 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
     const endY = ty + (dy / distance) * overPx;
     const start = Date.now();
     for (let i = 1; i <= n; i++) {
+      if (o.signal?.aborted) {
+        throw Object.assign(new Error('Pointer move aborted'), { code: 'MOVE_ABORTED' });
+      }
       const u = i / n;
       const targetTime = start + Math.round(totalMs * u);
       const remaining = targetTime - Date.now();
@@ -193,23 +270,33 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
     }
   }
   async function button(down: boolean, o: Data = {}) {
-    const button = o.button ?? 'left';
-    buttons = down ? buttons | masks[button] : buttons & ~masks[button];
+    const btn = o.button ?? 'left';
+    buttons = down ? buttons | masks[btn] : buttons & ~masks[btn];
     await pointer(down ? 'mousePressed' : 'mouseReleased', {
-      button,
+      button: btn,
       clickCount: o.clickCount ?? 1,
     });
   }
-  async function click(x: number, y: number, o: Data) {
-    await moveTo(x, y, o);
+  async function click(tx: number, ty: number, o: Data) {
+    await moveTo(tx, ty, o);
     const smooth = o.smooth !== false;
     if (smooth && o.delay === undefined) await delay(randInt(14, 36));
-    const count = o.clickCount ?? 1;
+    const count = Math.max(1, Math.floor(o.clickCount ?? 1));
     for (let clickCount = 1; clickCount <= count; clickCount++) {
       const hold = o.delay !== undefined ? o.delay : !smooth ? 0 : randInt(42, 86);
-      await button(true, { ...o, clickCount });
-      if (hold) await delay(hold);
-      await button(false, { ...o, clickCount });
+      let pressed = false;
+      try {
+        await button(true, { ...o, clickCount });
+        pressed = true;
+        if (hold) await delay(hold);
+      } finally {
+        if (pressed) {
+          await button(false, { ...o, clickCount }).catch(() => {
+            const btn = o.button ?? 'left';
+            buttons &= ~masks[btn];
+          });
+        }
+      }
       if (clickCount < count && smooth) await delay(randInt(55, 105));
     }
   }
@@ -230,6 +317,7 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
     let sentX = 0;
     let sentY = 0;
     for (let i = 0; i < steps; i++) {
+      if (o.signal?.aborted) break;
       const last = i === steps - 1;
       const dx = last ? deltaX - sentX : Math.round((deltaX * weights[i]) / sum);
       const dy = last ? deltaY - sentY : Math.round((deltaY * weights[i]) / sum);
@@ -242,8 +330,8 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
     }
   }
   const mouse = {
-    click: (x: number, y: number, o: Data = {}) => perform(() => click(x, y, o)),
-    move: (x: number, y: number, o?: Data) => perform(() => moveTo(x, y, o)),
+    click: (tx: number, ty: number, o: Data = {}) => perform(() => click(tx, ty, o)),
+    move: (tx: number, ty: number, o?: Data) => perform(() => moveTo(tx, ty, o)),
     down: (o?: Data) => perform(() => button(true, o)),
     up: (o?: Data) => perform(() => button(false, o)),
     wheel: (deltaX: number, deltaY: number, o?: Data) =>
@@ -252,16 +340,27 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
   async function act(action: string, selector: string, value?: any, o: Data = {}) {
     const m = await target(w, selector, action, o);
     try {
-      if (action === 'hover') return await moveTo(m.x, m.y, o);
+      if (action === 'hover') {
+        const pt = resolvePoint(m, o);
+        return await moveTo(pt.x, pt.y, o);
+      }
       if (action === 'dragAndDrop') {
         const dest = await target(w, value, action, o);
         try {
-          await moveTo(m.x, m.y, o);
-          await button(true);
+          const fromPt = resolvePoint(m, o.sourcePosition ? { position: o.sourcePosition } : {});
+          const toPt = resolvePoint(dest, o.targetPosition ? { position: o.targetPosition } : {});
+          await moveTo(fromPt.x, fromPt.y, o);
+          await button(true, { button: o.button ?? 'left' });
           try {
-            await moveTo(dest.x, dest.y, { smooth: o.smooth, steps: o.steps ?? 12 });
+            await moveTo(toPt.x, toPt.y, {
+              smooth: o.smooth,
+              steps: o.steps ?? 12,
+              signal: o.signal,
+            });
           } finally {
-            await button(false);
+            await button(false, { button: o.button ?? 'left' }).catch(() => {
+              buttons &= ~masks[o.button ?? 'left'];
+            });
           }
         } finally {
           await release(w, dest.id);
@@ -269,62 +368,135 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
         return;
       }
       if (action === 'click' || action === 'dblclick') {
+        const count =
+          o.clickCount !== undefined ? o.clickCount : action === 'dblclick' ? 2 : 1;
         if (o.force && (m.obscured || m.pointerNone)) {
           await call(
             w,
             m.id,
-            function (this: HTMLElement, twice: boolean) {
-              this.click();
-              if (twice) {
-                this.click();
-                this.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+            function (this: HTMLElement, n: number) {
+              for (let i = 0; i < n; i++) this.click();
+              if (n >= 2) {
+                this.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: n }));
               }
             },
-            action === 'dblclick',
+            count,
           );
-        } else await click(m.x, m.y, { ...o, clickCount: action === 'dblclick' ? 2 : 1 });
+        } else {
+          const pt = resolvePoint(m, o);
+          await click(pt.x, pt.y, { ...o, clickCount: count });
+        }
         return;
       }
       await w.send('DOM.focus', { objectId: m.id });
       if (action === 'press') await press(value, o);
-      if (action === 'fill')
+      if (action === 'fill') {
+        const clearFirst = o.clearFirst !== false;
         await call(
           w,
           m.id,
-          function (this: HTMLInputElement, v: string) {
-            if (this.isContentEditable) this.textContent = v;
-            else this.value = v;
-            this.dispatchEvent(
+          function (this: HTMLElement, v: string, shouldClear: boolean) {
+            const setNativeValue = (el: HTMLInputElement | HTMLTextAreaElement, next: string) => {
+              const proto =
+                el instanceof HTMLTextAreaElement
+                  ? HTMLTextAreaElement.prototype
+                  : HTMLInputElement.prototype;
+              const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+              if (setter) setter.call(el, next);
+              else el.value = next;
+            };
+            if (this.isContentEditable) {
+              if (shouldClear) {
+                this.textContent = v;
+              } else {
+                const sel = window.getSelection();
+                if (sel && sel.rangeCount > 0 && this.contains(sel.anchorNode)) {
+                  const range = sel.getRangeAt(0);
+                  range.deleteContents();
+                  const node = document.createTextNode(v);
+                  range.insertNode(node);
+                  range.setStartAfter(node);
+                  range.collapse(true);
+                  sel.removeAllRanges();
+                  sel.addRange(range);
+                } else {
+                  this.textContent = (this.textContent ?? '') + v;
+                }
+              }
+              this.dispatchEvent(
+                new InputEvent('input', { bubbles: true, data: v, inputType: 'insertText' }),
+              );
+              this.dispatchEvent(new Event('change', { bubbles: true }));
+              return this.textContent ?? '';
+            }
+            const input = this as HTMLInputElement | HTMLTextAreaElement;
+            let nextValue = v;
+            if (!shouldClear) {
+              const cur = input.value ?? '';
+              const start =
+                typeof input.selectionStart === 'number' ? input.selectionStart : cur.length;
+              const end =
+                typeof input.selectionEnd === 'number' ? input.selectionEnd : cur.length;
+              nextValue = cur.slice(0, start) + v + cur.slice(end);
+              setNativeValue(input, nextValue);
+              try {
+                const caret = start + v.length;
+                input.setSelectionRange(caret, caret);
+              } catch {
+                // Some input types (e.g., email/number) disallow setSelectionRange.
+              }
+            } else {
+              setNativeValue(input, nextValue);
+            }
+            input.dispatchEvent(
               new InputEvent('input', { bubbles: true, data: v, inputType: 'insertText' }),
             );
-            this.dispatchEvent(new Event('change', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            return input.value;
           },
           value,
+          clearFirst,
         );
-      if (action === 'selectOption')
+      }
+      if (action === 'selectOption') {
         await call(
           w,
           m.id,
           function (this: HTMLSelectElement, v: any) {
             if (!(this instanceof HTMLSelectElement)) throw Error('Expected select');
+            if (v === null || (Array.isArray(v) && v.length === 0)) {
+              for (const opt of this.options) opt.selected = false;
+              this.dispatchEvent(new Event('input', { bubbles: true }));
+              this.dispatchEvent(new Event('change', { bubbles: true }));
+              return [];
+            }
             const wanted = Array.isArray(v) ? v : [v];
-            const choices = wanted.map((item) =>
-              [...this.options].find((opt) =>
-                typeof item === 'string'
-                  ? opt.value === item
-                  : item.value === opt.value ||
-                    item.label === opt.label ||
-                    item.index === opt.index,
-              ),
-            );
+            const options = [...this.options];
+            const choices = wanted.map((item) => {
+              if (typeof item === 'string') {
+                return (
+                  options.find((opt) => opt.value === item) ??
+                  options.find((opt) => opt.label === item || opt.text.trim() === item)
+                );
+              }
+              return options.find(
+                (opt) =>
+                  (item.value !== undefined && opt.value === item.value) ||
+                  (item.label !== undefined &&
+                    (opt.label === item.label || opt.text.trim() === item.label)) ||
+                  (item.index !== undefined && opt.index === item.index),
+              );
+            });
             if (choices.includes(undefined) || (!this.multiple && choices.length > 1))
               throw Error('Invalid option');
-            for (const opt of this.options) opt.selected = choices.includes(opt);
+            for (const opt of options) opt.selected = choices.includes(opt);
             this.dispatchEvent(new Event('input', { bubbles: true }));
             this.dispatchEvent(new Event('change', { bubbles: true }));
+            return choices.map((opt) => opt!.value);
           },
           value,
         );
+      }
     } finally {
       await release(w, m.id);
     }
@@ -332,7 +504,7 @@ export function inputs(w: Wire, perform: (fn: () => Promise<any>) => Promise<Dat
   return {
     mouse,
     keyboard,
-    act: (action: string, selector: string, value?: any, o?: Data) =>
+    act: (action: string, selector: string, value?: any, o: Data = {}) =>
       perform(() => act(action, selector, value, o)),
   };
 }

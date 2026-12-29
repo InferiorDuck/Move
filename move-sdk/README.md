@@ -12,8 +12,9 @@
 | [src/matrix.ts](src/matrix.ts) | 独立环境与远程环境管理、模板导入导出、多环境并发矩阵调度（`runMatrix`） |
 | [src/page.ts](src/page.ts) | 页面操作：导航、无障碍快照（`snapshot`）、截图、弹窗、文件上传/下载、隔离区求值 |
 | [src/input.ts](src/input.ts) | 拟人化输入引擎：三次贝塞尔最小加加速度鼠标轨迹、钟形惯性滚动、自然打字节奏 |
-| [src/targets.ts](src/targets.ts) | 多选择器定位（`ref` / `role` / `css` / `text` / `xpath` / `href`）与可交互性检查 |
-| [src/transport.ts](src/transport.ts) | 本地通道通信、事件监听、超时等待与底层会话消息封装 |
+| [src/targets.ts](src/targets.ts) | 多选择器定位（`ref` / `role` / `css` / `text` / `xpath` / `href`）、旧 `@ref` 失效防护与可交互性检查 |
+| [src/waits.ts](src/waits.ts) | `networkidle` 在途请求等待、URL 通配符 / 正则 / 谓词匹配器 |
+| [src/transport.ts](src/transport.ts) | 本地通道通信、CDP 请求超时与取消清理、事件监听封装 |
 
 ## 快速示例
 

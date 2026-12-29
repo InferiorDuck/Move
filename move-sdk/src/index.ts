@@ -9,8 +9,11 @@ import {
   listen,
   until,
   waitEvent,
+  pendingCdpCount,
 } from './transport';
 import { pageFor } from './page';
+import { splitChord } from './input';
+import { globToRegExp, matchesUrl } from './waits';
 import * as matrixModule from './matrix';
 const { disposeEnvironmentCommands, ...matrix } = matrixModule;
 export type * from './matrix';
@@ -19,6 +22,7 @@ export {
   exportEnvironmentTemplates, importEnvironmentTemplates, openEnvironment, closeEnvironment,
   checkRemoteEnvironment, deleteEnvironment, runMatrix,
 } from './matrix';
+export { pendingCdpCount, splitChord, globToRegExp, matchesUrl };
 
 const spaces = new Map<number, Data>();
 const handles = new Map<string, ReturnType<typeof pageFor>>();
@@ -28,20 +32,72 @@ function page(d: Data) {
   return handles.get(d.targetId)!;
 }
 export type Page = ReturnType<typeof pageFor>;
+
+// A Promise<Page> enhanced with lazy page-action forwarders so both
+// `const p = await space.page('p1')` and `await space.page('p1').goto(url)` work.
+export type PageHandle = Promise<Page> & {
+  goto: Page['goto'];
+  reload: Page['reload'];
+  click: Page['click'];
+  dblclick: Page['dblclick'];
+  hover: Page['hover'];
+  fill: Page['fill'];
+  selectOption: Page['selectOption'];
+  press: Page['press'];
+  snapshot: Page['snapshot'];
+  screenshot: Page['screenshot'];
+  evaluate: Page['evaluate'];
+  waitForSelector: Page['waitForSelector'];
+  waitForLoadState: Page['waitForLoadState'];
+  waitForURL: Page['waitForURL'];
+  info: Page['info'];
+  url: Page['url'];
+  title: Page['title'];
+};
+
+function makePageHandle(promise: Promise<Page>): PageHandle {
+  const handle = promise as PageHandle;
+  const forward = [
+    'goto',
+    'reload',
+    'click',
+    'dblclick',
+    'hover',
+    'fill',
+    'selectOption',
+    'press',
+    'snapshot',
+    'screenshot',
+    'evaluate',
+    'waitForSelector',
+    'waitForLoadState',
+    'waitForURL',
+    'info',
+    'url',
+    'title',
+  ] as const;
+  for (const method of forward) {
+    (handle as any)[method] = (...args: any[]) =>
+      promise.then((p) => (p[method] as (...a: any[]) => any)(...args));
+  }
+  return handle;
+}
+
 export interface TaskSpace {
   readonly spaceId: number;
   readonly name: string;
   readonly ownership: 'agent' | 'user' | 'agentDelegatedToUser';
-  page(label: string): Promise<Page>;
+  page(label: string): PageHandle;
   userPage(): Promise<Page>;
   pages(): Promise<Page[]>;
   tabs(): Promise<Data[]>;
   newPage(url?: string | Data): Promise<Page>;
-  waitForControl(options?: { timeout?: number }): Promise<TaskSpace>;
+  waitForControl(options?: { timeout?: number; signal?: AbortSignal }): Promise<TaskSpace>;
   handOff(): Promise<void>;
   finish(options?: { keep?: Array<string | Page> }): Promise<void>;
   cdp(method: string, params?: Data): Promise<any>;
 }
+
 function wrap(info: Data): TaskSpace {
   const id = info.id;
   selected = id;
@@ -71,11 +127,16 @@ function wrap(info: Data): TaskSpace {
     get ownership() {
       return info.ownership;
     },
-    page: (label: string) => pick((p) => p.label === label),
+    page: (label: string) => makePageHandle(pick((p) => p.label === label)),
     userPage: () => pick((p) => p.user),
     pages: async () => (await tabs()).map(page),
     tabs,
     async newPage(url?: string | Data) {
+      if (info.ownership === 'agentDelegatedToUser') {
+        throw Object.assign(new Error('MOVE_TASK_SPACE_USER_IN_CONTROL'), {
+          code: 'MOVE_TASK_SPACE_USER_IN_CONTROL',
+        });
+      }
       const dest = typeof url === 'string' ? url : url?.url;
       const d = await cmd('createTab', { url: dest });
       const p = page(d);
@@ -93,7 +154,7 @@ function wrap(info: Data): TaskSpace {
     async waitForControl(o: Data = {}) {
       const changed = waitEvent(
         (e) => e.spaceId === id && e.event === 'control' && e.ownership === 'agent',
-        o.timeout,
+        o,
       );
       try {
         const status = await cmd('status');
@@ -105,11 +166,17 @@ function wrap(info: Data): TaskSpace {
     },
     async handOff() {
       await tabs();
-      Object.assign(info, await cmd('handOffTaskSpace'));
+      const updated = await cmd('handOffTaskSpace');
+      Object.assign(info, updated);
+      if (!info.ownership || info.ownership === 'agent') {
+        info.ownership = 'agentDelegatedToUser';
+      }
     },
     async finish({ keep = [] }: { keep?: Array<string | Data> } = {}) {
+      if (entry.finished) return;
       if (keep.some((p) => typeof p !== 'string' && p.spaceId !== id))
         throw Error('MOVE_INVALID_ARGUMENT');
+      // Always preserve user-opened tabs; only agent-created tabs not in `keep` are closed.
       entry.tabs = await cmd('finish', {
         keep: keep.map((p) => (typeof p === 'string' ? p : p.label)),
       });
@@ -123,14 +190,31 @@ function wrap(info: Data): TaskSpace {
   };
   return entry.api;
 }
+
 export const profiles = () => command('listProfiles');
 export const listTaskSpaces = () => command('listTaskSpaces');
-export async function createTaskSpace(name: string, profileId?: string) {
-  // Legacy one-argument calls use the browser's initial profile. An explicitly
-  // supplied missing ID is an error and must never silently select a profile.
-  if (arguments.length === 1) profileId = (await profiles()).find((p: Data) => p.isDefault)?.id;
+
+export async function createTaskSpace(
+  name: string,
+  profileOrOpts?: string | { profileId?: string },
+) {
+  let profileId: string | undefined;
+  if (arguments.length === 1) {
+    profileId = (await profiles()).find((p: Data) => p.isDefault)?.id;
+  } else if (typeof profileOrOpts === 'string') {
+    profileId = profileOrOpts;
+  } else if (profileOrOpts && typeof profileOrOpts === 'object') {
+    if ('profileId' in profileOrOpts) {
+      profileId = profileOrOpts.profileId;
+    } else {
+      profileId = (await profiles()).find((p: Data) => p.isDefault)?.id;
+    }
+  } else {
+    profileId = '';
+  }
   return wrap(await command('createTaskSpace', { name, profileId }));
 }
+
 export const claimTaskSpace = async (spaceId: number, name?: string) =>
   wrap(await command('claimTaskSpace', { spaceId, name }));
 export const takeOverTaskSpace = async (spaceId = selected) =>
@@ -138,9 +222,25 @@ export const takeOverTaskSpace = async (spaceId = selected) =>
 export function useTaskSpace(id: number) {
   return wrap({ id, ...spaces.get(id)?.info });
 }
-export async function taskSpace(spaceId = selected) {
-  return wrap(await command('status', { spaceId }));
+export async function taskSpace(spaceIdOrName: number | string = selected) {
+  if (typeof spaceIdOrName === 'string') {
+    const all: Data[] = await listTaskSpaces();
+    const matches = all.filter((s) => s.name === spaceIdOrName);
+    if (matches.length === 0) {
+      throw Object.assign(new Error(`Task space not found: ${spaceIdOrName}`), {
+        code: 'MOVE_TASK_SPACE_NOT_FOUND',
+      });
+    }
+    if (matches.length > 1) {
+      throw Object.assign(new Error(`Ambiguous task space name: ${spaceIdOrName}`), {
+        code: 'MOVE_AMBIGUOUS_TASK_SPACE',
+      });
+    }
+    return wrap(await command('status', { spaceId: matches[0].id }));
+  }
+  return wrap(await command('status', { spaceId: spaceIdOrName }));
 }
+
 // Preserve the default task-space API. Matrix operations are named exports
 // and are also installed on the embedded CLI's global and move objects.
 const api = {
