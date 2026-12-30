@@ -1,17 +1,18 @@
 {
-  "version": "1.0.3",
-  "tag": "v1.0.3",
+  "version": "1.0.4",
+  "tag": "v1.0.4",
   "publishedAt": "2026-12-30",
   "notes": [
-    "任务栏与 macOS Dock 图标焕新：默认纯 Move 图标（去 Windows 蓝人头与重复图标），独立环境自动展示彩色底部小名牌",
-    "Agent 执行鼠标移动与点击实时唤醒原生虚拟鼠标指针、蓝光粒子尾迹与点击波纹",
-    "浏览器顶部右上角常驻单行当前环境胶囊标签，离开首页或隐藏任务栏一眼分清环境",
-    "新增零服务器国内直连更新检测（jsDelivr CDN + GitHub 兜底），有新版温和提示不打断浏览"
+    "独立环境「全部环境」卡片新增就地「编辑」入口：支持直接修改外观、代理、时区、语言与指纹并原子同步主窗口配置，改网络/指纹后可一键重启本环境生效",
+    "Windows 与 macOS 全量品牌清洁：替换地址栏与设置侧边栏 Move 单色矢量标，全面清除「我与 Google」「Google 服务」「Chrome 重置了这些设置」「关于 Chromium」与 macOS 蓝球残留",
+    "「关于 Move」页清洁化：显示 Move v1.0.4（正式版）与 Chromium 158 内核版本，移除「开发者内部版本」字样及 macOS Keystone 红色报错",
+    "修复引导页导入正在运行中的 Chrome / Edge 浏览器数据时因 SQLite 锁文件触发「未能读取所选数据」的问题（采用共享读快照拷贝 + WAL/SHM 完整支持）",
+    "首页更新弹窗新增 macOS 免弹窗终端一键更新命令复制按钮"
   ],
-  "releaseUrl": "https://github.com/InferiorDuck/Move/releases/tag/v1.0.3",
+  "releaseUrl": "https://github.com/InferiorDuck/Move/releases/tag/v1.0.4",
   "downloads": {
-    "win": "https://github.com/InferiorDuck/Move/releases/download/v1.0.3/MoveSetup-v1.0.3-win-x64.exe",
-    "mac": "https://github.com/InferiorDuck/Move/releases/download/v1.0.3/Move-v1.0.3-macos-arm64.dmg"
+    "win": "https://github.com/InferiorDuck/Move/releases/download/v1.0.4/MoveSetup-v1.0.4-win-x64.exe",
+    "mac": "https://github.com/InferiorDuck/Move/releases/download/v1.0.4/Move-v1.0.4-macos-arm64.dmg"
   },
   "mirrorUrl": ""
 }
