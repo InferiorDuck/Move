@@ -14,11 +14,11 @@
 </p>
 
 <p>
-  <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.4">
-    <img alt="Download Windows v1.0.4" src="https://img.shields.io/badge/Download_Windows_x64-v1.0.4-1D4ED8?style=for-the-badge&logo=windows&logoColor=white" />
+  <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.5">
+    <img alt="Download Windows v1.0.5" src="https://img.shields.io/badge/Download_Windows_x64-v1.0.5-1D4ED8?style=for-the-badge&logo=windows&logoColor=white" />
   </a>
-  <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.4">
-    <img alt="Download macOS Apple Silicon v1.0.4" src="https://img.shields.io/badge/Download_macOS_Apple_Silicon-v1.0.4-111827?style=for-the-badge&logo=apple&logoColor=white" />
+  <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.5">
+    <img alt="Download macOS Apple Silicon v1.0.5" src="https://img.shields.io/badge/Download_macOS_Apple_Silicon-v1.0.5-111827?style=for-the-badge&logo=apple&logoColor=white" />
   </a>
 </p>
 
@@ -100,9 +100,9 @@ With **per-environment fingerprint isolation actively enabled** (verified 3/3 un
 
 ## Quick Start
 
-**1. Download & Install**: Get your platform installer from [Releases v1.0.4](https://github.com/InferiorDuck/Move/releases/tag/v1.0.4):
-- **Windows x64**: Run `MoveSetup-v1.0.4-win-x64.exe`
-- **macOS (Apple Silicon / M1–M4)**: Open `Move-v1.0.4-macos-arm64.dmg` and drag `Move.app` to `/Applications` (initial build uses ad-hoc signing; on first launch, right-click → Open or run `xattr -cr /Applications/Move.app`)
+**1. Download & Install**: Get your platform installer from [Releases v1.0.5](https://github.com/InferiorDuck/Move/releases/tag/v1.0.5):
+- **Windows x64**: Run `MoveSetup-v1.0.5-win-x64.exe`
+- **macOS (Apple Silicon / M1–M4)**: Open `Move-v1.0.5-macos-arm64.dmg` and drag `Move.app` to `/Applications` (initial build uses ad-hoc signing; on first launch, right-click → Open or run `xattr -cr /Applications/Move.app`)
 
 **2. Install the AI Agent Skill** (auto-configures DSH / Claude Code / Codex / Cursor / Antigravity):
 
@@ -133,7 +133,7 @@ move-browser nodejs ./demo.mjs
 | [`move-sdk/`](move-sdk) | TypeScript control SDK (customizable & rebuildable via `npm run build`) |
 | [`skills/move-browser/`](skills/move-browser) | Ready-to-use Agent Skill for AI coding agents |
 | [`examples/`](examples) | Runnable examples (snapshots, `handOff`, multi-env `runMatrix`) |
-| [Releases `v1.0.4`](https://github.com/InferiorDuck/Move/releases/tag/v1.0.4) | Windows x64 installer, macOS Apple Silicon `.dmg` & SHA-256 checksums |
+| [Releases `v1.0.5`](https://github.com/InferiorDuck/Move/releases/tag/v1.0.5) | Windows x64 installer, macOS Apple Silicon `.dmg` & SHA-256 checksums |
 
 ---
 
