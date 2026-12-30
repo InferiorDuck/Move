@@ -15,12 +15,15 @@
 
 <p>
   <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.0">
-    <img alt="Download v1.0.0" src="https://img.shields.io/badge/Windows_x64_다운로드-v1.0.0-1D4ED8?style=for-the-badge&logo=windows&logoColor=white" />
+    <img alt="Download Windows v1.0.0" src="https://img.shields.io/badge/Windows_x64_다운로드-v1.0.0-1D4ED8?style=for-the-badge&logo=windows&logoColor=white" />
+  </a>
+  <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.0">
+    <img alt="Download macOS Apple Silicon v1.0.0" src="https://img.shields.io/badge/macOS_Apple_Silicon_다운로드-v1.0.0-111827?style=for-the-badge&logo=apple&logoColor=white" />
   </a>
 </p>
 
 <p>
-  <img alt="Platform" src="https://img.shields.io/badge/Windows_10%2F11-x64-0D9488?style=flat-square" />
+  <img alt="Platform" src="https://img.shields.io/badge/Windows_x64_%7C_macOS_Apple_Silicon-0D9488?style=flat-square" />
   <img alt="Iphey" src="https://img.shields.io/badge/Iphey-100%2F100_Trustworthy-16A34A?style=flat-square" />
   <img alt="Rebrowser" src="https://img.shields.io/badge/Rebrowser-20%2F20_All_Green-16A34A?style=flat-square" />
   <img alt="Sannysoft" src="https://img.shields.io/badge/Sannysoft-31%2F31_Passed-16A34A?style=flat-square" />
@@ -97,7 +100,9 @@ Move는 **환경별 지문 격리를 실제로 켠 상태**(3개 환경에서 3/
 
 ## 빠른 시작
 
-**1. 다운로드 및 설치**: [Releases v1.0.0](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0)에서 `MoveSetup-v1.0.0-win-x64.exe`를 내려받아 설치합니다.
+**1. 다운로드 및 설치**: [Releases v1.0.0](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0)에서 운영체제에 맞는 설치 파일을 내려받습니다:
+- **Windows x64**: `MoveSetup-v1.0.0-win-x64.exe` 실행
+- **macOS (Apple Silicon / M1–M4)**: `Move-v1.0.0-macos-arm64.dmg`를 열어 `Move.app`을 `Applications`로 드래그 (초기 빌드는 ad-hoc 서명이므로 첫 실행 시 우클릭 → 열기 또는 `xattr -cr /Applications/Move.app` 실행)
 
 **2. AI Agent Skill 원클릭 설치** (Claude / Cursor / Codex / Antigravity 지원):
 
@@ -128,7 +133,7 @@ move-browser nodejs ./demo.mjs
 | [`move-sdk/`](move-sdk) | TypeScript 제어 SDK (직접 수정 및 `npm run build` 재빌드 지원) |
 | [`skills/move-browser/`](skills/move-browser) | 주요 AI 코딩 에이전트용 즉시 사용 가능한 Skill |
 | [`examples/`](examples) | 실행 예제 (스냅샷, `handOff`, 다중 환경 `runMatrix`) |
-| [Releases `v1.0.0`](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0) | Windows x64 단일 설치 파일 및 SHA-256 체크섬 |
+| [Releases `v1.0.0`](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0) | Windows x64 설치 파일, macOS Apple Silicon `.dmg` 및 SHA-256 체크섬 |
 
 ---
 

@@ -15,8 +15,13 @@ async function connectCommands() {
   if (!native?.command || !/^[a-f0-9-]{36}:[a-f0-9-]{36}$/.test(channel))
     throw Error('环境管理仅可在 Move 主浏览器中使用');
   const { createConnection } = await import(String('node:net'));
+  const socketPath = env.process.platform === 'darwin'
+    ? (await import(String('node:path'))).join(
+        ((await import(String('node:os'))).tmpdir() || '/tmp'),
+        'me.' + prefix.slice(0, 12) + '.' + env.process.pid + '.sock')
+    : '\\\\.\\pipe\\move.env.' + prefix + '.' + env.process.pid;
   return new Promise<Data>((resolve, reject) => {
-    const socket = createConnection('\\\\.\\pipe\\move.env.' + prefix + '.' + env.process.pid);
+    const socket = createConnection(socketPath);
     let ready = false, buffer = '';
     const timer = setTimeout(close, 5000);
     function close() {

@@ -15,12 +15,15 @@
 
 <p>
   <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.0">
-    <img alt="Download v1.0.0" src="https://img.shields.io/badge/Download_Windows_x64-v1.0.0-1D4ED8?style=for-the-badge&logo=windows&logoColor=white" />
+    <img alt="Download Windows v1.0.0" src="https://img.shields.io/badge/Download_Windows_x64-v1.0.0-1D4ED8?style=for-the-badge&logo=windows&logoColor=white" />
+  </a>
+  <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.0">
+    <img alt="Download macOS Apple Silicon v1.0.0" src="https://img.shields.io/badge/Download_macOS_Apple_Silicon-v1.0.0-111827?style=for-the-badge&logo=apple&logoColor=white" />
   </a>
 </p>
 
 <p>
-  <img alt="Platform" src="https://img.shields.io/badge/Windows_10%2F11-x64-0D9488?style=flat-square" />
+  <img alt="Platform" src="https://img.shields.io/badge/Windows_x64_%7C_macOS_Apple_Silicon-0D9488?style=flat-square" />
   <img alt="Iphey" src="https://img.shields.io/badge/Iphey-100%2F100_Trustworthy-16A34A?style=flat-square" />
   <img alt="Rebrowser" src="https://img.shields.io/badge/Rebrowser-20%2F20_All_Green-16A34A?style=flat-square" />
   <img alt="Sannysoft" src="https://img.shields.io/badge/Sannysoft-31%2F31_Passed-16A34A?style=flat-square" />
@@ -97,7 +100,9 @@ With **per-environment fingerprint isolation actively enabled** (verified 3/3 un
 
 ## Quick Start
 
-**1. Download & Install**: Get `MoveSetup-v1.0.0-win-x64.exe` from [Releases v1.0.0](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0).
+**1. Download & Install**: Get your platform installer from [Releases v1.0.0](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0):
+- **Windows x64**: Run `MoveSetup-v1.0.0-win-x64.exe`
+- **macOS (Apple Silicon / M1–M4)**: Open `Move-v1.0.0-macos-arm64.dmg` and drag `Move.app` to `/Applications` (initial build uses ad-hoc signing; on first launch, right-click → Open or run `xattr -cr /Applications/Move.app`)
 
 **2. Install the AI Agent Skill** (auto-configures Claude / Cursor / Codex / Antigravity):
 
@@ -128,7 +133,7 @@ move-browser nodejs ./demo.mjs
 | [`move-sdk/`](move-sdk) | TypeScript control SDK (customizable & rebuildable via `npm run build`) |
 | [`skills/move-browser/`](skills/move-browser) | Ready-to-use Agent Skill for AI coding agents |
 | [`examples/`](examples) | Runnable examples (snapshots, `handOff`, multi-env `runMatrix`) |
-| [Releases `v1.0.0`](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0) | Windows x64 single-file installer & SHA-256 checksum |
+| [Releases `v1.0.0`](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0) | Windows x64 installer, macOS Apple Silicon `.dmg` & SHA-256 checksums |
 
 ---
 
