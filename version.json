@@ -1,17 +1,18 @@
 {
-  "version": "1.0.6",
-  "tag": "v1.0.6",
+  "version": "1.0.7",
+  "tag": "v1.0.7",
   "publishedAt": "2026-12-30",
   "notes": [
-    "修复 AI 任务脚本未调用 finish() 退出后，空间列表仍停留在「运行中」的问题（脚本断开即自动恢复就绪态，保留空间多轮复用与「待接管」状态）",
-    "「全部空间」卡片支持真实网页实时画面缩略图：切换空间自动留存快照，后台 AI 空间通过零干扰离屏宿主捕获真实画面，AI 运行中每 1.8 秒自动刷新",
-    "顶部当前环境胶囊与空间状态圆环全面适配纵向侧边标签栏模式（不隐藏、不遮挡、居中对齐）",
-    "新手引导第 4 步「一键安装 Agent Skill」新增 6 大 Agent 官方 Logo（DSH、Claude Code、Codex、Cursor、Antigravity、通用 Agents）"
+    "修复 Mac 首次打开只有图标、没有窗口的问题。新手引导实际展示后才会记录，显示前中断可在重开时继续。",
+    "Mac 设置默认浏览器后自动核对 HTTP 和 HTTPS，并同步关闭已失效的默认浏览器提示。",
+    "Agent 后台创建页面时保留主窗口最小化状态，隐藏窗口不再打开环境浮层。",
+    "改善 move-browser 冷启动连接，支持改名的 Mac 应用和不依赖 PATH 的调用方式。",
+    "统一 Windows 主窗口和快捷方式的任务栏标识。升级后若新旧图标并列，请取消旧固定并重新固定新版。"
   ],
-  "releaseUrl": "https://github.com/InferiorDuck/Move/releases/tag/v1.0.6",
+  "releaseUrl": "https://github.com/InferiorDuck/Move/releases/tag/v1.0.7",
   "downloads": {
-    "win": "https://github.com/InferiorDuck/Move/releases/download/v1.0.6/MoveSetup-v1.0.6-win-x64.exe",
-    "mac": "https://github.com/InferiorDuck/Move/releases/download/v1.0.6/Move-v1.0.6-macos-arm64.dmg"
+    "win": "https://github.com/InferiorDuck/Move/releases/download/v1.0.7/MoveSetup-v1.0.7-win-x64.exe",
+    "mac": "https://github.com/InferiorDuck/Move/releases/download/v1.0.7/Move-v1.0.7-macos-arm64.dmg"
   },
   "mirrorUrl": ""
 }

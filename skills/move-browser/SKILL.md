@@ -9,12 +9,20 @@ Use Move's local `move-browser` CLI to control a running Move browser instance w
 
 ## Prerequisites
 
-1. Install and launch **Move** on Windows.
+1. Install and launch **Move** on Windows or macOS (Apple Silicon).
 2. Ensure `move-browser` (in Move's install directory) is available on `PATH` or call it by full path.
 3. Verify connectivity:
 
 ```powershell
 move-browser nodejs -e "console.log(await move.getBrowserVersion())"
+```
+
+On macOS without PATH configuration, use the CLI inside the running app.
+For a renamed or relocated installation, substitute its actual path.
+The CLI and browser must belong to the same app bundle.
+
+```sh
+"/Applications/Move.app/Contents/MacOS/move-browser" nodejs -e "console.log(await move.getBrowserVersion())"
 ```
 
 You can also install this skill automatically from Move itself:
