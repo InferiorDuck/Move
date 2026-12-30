@@ -14,11 +14,11 @@
 </p>
 
 <p>
-  <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.0">
-    <img alt="Download Windows v1.0.0" src="https://img.shields.io/badge/Windows_x64_ダウンロード-v1.0.0-1D4ED8?style=for-the-badge&logo=windows&logoColor=white" />
+  <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.1">
+    <img alt="Download Windows v1.0.1" src="https://img.shields.io/badge/Windows_x64_ダウンロード-v1.0.1-1D4ED8?style=for-the-badge&logo=windows&logoColor=white" />
   </a>
-  <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.0">
-    <img alt="Download macOS Apple Silicon v1.0.0" src="https://img.shields.io/badge/macOS_Apple_Silicon_ダウンロード-v1.0.0-111827?style=for-the-badge&logo=apple&logoColor=white" />
+  <a href="https://github.com/InferiorDuck/Move/releases/tag/v1.0.1">
+    <img alt="Download macOS Apple Silicon v1.0.1" src="https://img.shields.io/badge/macOS_Apple_Silicon_ダウンロード-v1.0.1-111827?style=for-the-badge&logo=apple&logoColor=white" />
   </a>
 </p>
 
@@ -100,11 +100,11 @@ Move は**独立フィンガープリント保護を実際に有効化**（3 環
 
 ## クイックスタート
 
-**1. ダウンロード＆インストール**：[Releases v1.0.0](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0) からお使いの OS 向けインストーラーを取得します：
-- **Windows x64**：`MoveSetup-v1.0.0-win-x64.exe` を実行
-- **macOS（Apple Silicon / M1–M4）**：`Move-v1.0.0-macos-arm64.dmg` を開き `Move.app` を `Applications` へドラッグ（初回ビルドは ad-hoc 署名のため、初回起動時は右クリック → 開く、または `xattr -cr /Applications/Move.app` を実行）
+**1. ダウンロード＆インストール**：[Releases v1.0.1](https://github.com/InferiorDuck/Move/releases/tag/v1.0.1) からお使いの OS 向けインストーラーを取得します：
+- **Windows x64**：`MoveSetup-v1.0.1-win-x64.exe` を実行
+- **macOS（Apple Silicon / M1–M4）**：`Move-v1.0.1-macos-arm64.dmg` を開き `Move.app` を `Applications` へドラッグ（初回ビルドは ad-hoc 署名のため、初回起動時は右クリック → 開く、または `xattr -cr /Applications/Move.app` を実行）
 
-**2. AI Agent Skill を自動インストール**（Claude / Cursor / Codex / Antigravity 対応）：
+**2. AI Agent Skill を自動インストール**（DSH / Claude Code / Codex / Cursor / Antigravity 対応）：
 
 ```powershell
 move-browser skill install
@@ -133,7 +133,7 @@ move-browser nodejs ./demo.mjs
 | [`move-sdk/`](move-sdk) | TypeScript 制御 SDK（カスタマイズ＆`npm run build` 再ビルド対応） |
 | [`skills/move-browser/`](skills/move-browser) | 主要 AI コーディングエージェント向け Skill |
 | [`examples/`](examples) | 実行サンプル（スナップショット・`handOff`・並列 `runMatrix`） |
-| [Releases `v1.0.0`](https://github.com/InferiorDuck/Move/releases/tag/v1.0.0) | Windows x64 インストーラー・macOS Apple Silicon `.dmg`・SHA-256 チェックサム |
+| [Releases `v1.0.1`](https://github.com/InferiorDuck/Move/releases/tag/v1.0.1) | Windows x64 インストーラー・macOS Apple Silicon `.dmg`・SHA-256 チェックサム |
 
 ---
 
