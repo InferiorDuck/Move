@@ -1,17 +1,17 @@
 {
-  "version": "1.0.9",
-  "tag": "v1.0.9",
+  "version": "1.0.10",
+  "tag": "v1.0.10",
   "publishedAt": "2026-12-31",
   "notes": [
-    "首页和「关于 Move」会检测可用的下载线路。你可以在国内加速和 GitHub 直连之间切换。",
-    "点击更新后，安装包在浏览器后台下载，右上角可查看进度，不再弹出空白标签页。",
-    "更新会过滤错误网页和过小的响应。发布方提供 SHA-256 时，下载完成前会核对文件。",
-    "横向标签栏为环境名称和空间按钮预留位置，避免遮挡最右标签和新建按钮。"
+    "修复浏览器重开后其他空间的标签页集中到空间 1 的问题，保留原空间和选中的标签。",
+    "移除启动时“从上次停下的地方继续”的教学提示，原有启动设置和异常退出恢复功能不变。",
+    "本版加入增量更新支持。升级到本版仍需完整安装包，后续有匹配的增量包时，可选择立即重启或退出时更新。",
+    "更新前会核对文件，遇到版本不匹配或校验失败时自动切换完整安装包。"
   ],
-  "releaseUrl": "https://github.com/InferiorDuck/Move/releases/tag/v1.0.9",
+  "releaseUrl": "https://github.com/InferiorDuck/Move/releases/tag/v1.0.10",
   "downloads": {
-    "win": "https://github.com/InferiorDuck/Move/releases/download/v1.0.9/MoveSetup-v1.0.9-win-x64.exe",
-    "mac": "https://github.com/InferiorDuck/Move/releases/download/v1.0.9/Move-v1.0.9-macos-arm64.dmg"
+    "win": "https://github.com/InferiorDuck/Move/releases/download/v1.0.10/MoveSetup-v1.0.10-win-x64.exe",
+    "mac": "https://github.com/InferiorDuck/Move/releases/download/v1.0.10/Move-v1.0.10-macos-arm64.dmg"
   },
   "mirrorUrl": "",
   "mirrors": {
@@ -23,7 +23,8 @@
     "https://hk.gh-proxy.org/"
   ],
   "sha256": {
-    "win": "28c287b13514975d823ed36442bdc56222dd91e8cad9aa3331aa0f9791ffebfe",
-    "mac": "4b6aed1fdc99c078ba6e4a28413071d12bc2bc7f9f0e6689789578fa86d167af"
-  }
+    "win": "6f027011a66c51d00e8b2d40d89a419b506145ffbf902a3866c48dd01a4be284",
+    "mac": "306839f3f6758c515cd02493f1568928f0065e25c1bde590c422c1e6d13df172"
+  },
+  "deltas": {}
 }
