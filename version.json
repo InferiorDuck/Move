@@ -1,18 +1,17 @@
 {
-  "version": "1.0.7",
-  "tag": "v1.0.7",
-  "publishedAt": "2026-12-30",
+  "version": "1.0.8",
+  "tag": "v1.0.8",
+  "publishedAt": "2026-12-31",
   "notes": [
-    "修复 Mac 首次打开只有图标、没有窗口的问题。新手引导实际展示后才会记录，显示前中断可在重开时继续。",
-    "Mac 设置默认浏览器后自动核对 HTTP 和 HTTPS，并同步关闭已失效的默认浏览器提示。",
-    "Agent 后台创建页面时保留主窗口最小化状态，隐藏窗口不再打开环境浮层。",
-    "改善 move-browser 冷启动连接，支持改名的 Mac 应用和不依赖 PATH 的调用方式。",
-    "统一 Windows 主窗口和快捷方式的任务栏标识。升级后若新旧图标并列，请取消旧固定并重新固定新版。"
+    "独立环境首次启动时复制默认环境的书签和网站图标，后续可按需手动同步，日常增删互不影响。",
+    "修复导入后短时间内退出导致已删除书签重新出现的问题，首次复制失败可在首页重试。",
+    "改进 Firefox 书签和历史导入，保留移动书签和空文件夹，重复导入按实际新增数量显示。",
+    "修复 Mac 后台标签连接调试会话后错误显示为可见的问题。"
   ],
-  "releaseUrl": "https://github.com/InferiorDuck/Move/releases/tag/v1.0.7",
+  "releaseUrl": "https://github.com/InferiorDuck/Move/releases/tag/v1.0.8",
   "downloads": {
-    "win": "https://github.com/InferiorDuck/Move/releases/download/v1.0.7/MoveSetup-v1.0.7-win-x64.exe",
-    "mac": "https://github.com/InferiorDuck/Move/releases/download/v1.0.7/Move-v1.0.7-macos-arm64.dmg"
+    "win": "https://github.com/InferiorDuck/Move/releases/download/v1.0.8/MoveSetup-v1.0.8-win-x64.exe",
+    "mac": "https://github.com/InferiorDuck/Move/releases/download/v1.0.8/Move-v1.0.8-macos-arm64.dmg"
   },
   "mirrorUrl": ""
 }
