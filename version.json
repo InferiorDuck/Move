@@ -1,17 +1,29 @@
 {
-  "version": "1.0.8",
-  "tag": "v1.0.8",
+  "version": "1.0.9",
+  "tag": "v1.0.9",
   "publishedAt": "2026-12-31",
   "notes": [
-    "独立环境首次启动时复制默认环境的书签和网站图标，后续可按需手动同步，日常增删互不影响。",
-    "修复导入后短时间内退出导致已删除书签重新出现的问题，首次复制失败可在首页重试。",
-    "改进 Firefox 书签和历史导入，保留移动书签和空文件夹，重复导入按实际新增数量显示。",
-    "修复 Mac 后台标签连接调试会话后错误显示为可见的问题。"
+    "首页和「关于 Move」会检测可用的下载线路。你可以在国内加速和 GitHub 直连之间切换。",
+    "点击更新后，安装包在浏览器后台下载，右上角可查看进度，不再弹出空白标签页。",
+    "更新会过滤错误网页和过小的响应。发布方提供 SHA-256 时，下载完成前会核对文件。",
+    "横向标签栏为环境名称和空间按钮预留位置，避免遮挡最右标签和新建按钮。"
   ],
-  "releaseUrl": "https://github.com/InferiorDuck/Move/releases/tag/v1.0.8",
+  "releaseUrl": "https://github.com/InferiorDuck/Move/releases/tag/v1.0.9",
   "downloads": {
-    "win": "https://github.com/InferiorDuck/Move/releases/download/v1.0.8/MoveSetup-v1.0.8-win-x64.exe",
-    "mac": "https://github.com/InferiorDuck/Move/releases/download/v1.0.8/Move-v1.0.8-macos-arm64.dmg"
+    "win": "https://github.com/InferiorDuck/Move/releases/download/v1.0.9/MoveSetup-v1.0.9-win-x64.exe",
+    "mac": "https://github.com/InferiorDuck/Move/releases/download/v1.0.9/Move-v1.0.9-macos-arm64.dmg"
   },
-  "mirrorUrl": ""
+  "mirrorUrl": "",
+  "mirrors": {
+    "win": [],
+    "mac": []
+  },
+  "mirrorPrefixes": [
+    "https://gh-proxy.org/",
+    "https://hk.gh-proxy.org/"
+  ],
+  "sha256": {
+    "win": "28c287b13514975d823ed36442bdc56222dd91e8cad9aa3331aa0f9791ffebfe",
+    "mac": "4b6aed1fdc99c078ba6e4a28413071d12bc2bc7f9f0e6689789578fa86d167af"
+  }
 }
